@@ -10,11 +10,12 @@ use glutin::{
 };
 use glutin_winit::{DisplayBuilder, GlWindow};
 use raw_window_handle::HasWindowHandle;
+use rfd::{AsyncMessageDialog, MessageButtons, MessageLevel};
 use winit::{
     application::ApplicationHandler,
     dpi::{PhysicalPosition, PhysicalSize},
     event::WindowEvent,
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     window::{Window, WindowId},
 };
 
@@ -26,11 +27,14 @@ struct AppState {
     gl: glow::Context,
     surface: Surface<WindowSurface>,
     context: PossiblyCurrentContext,
+
     window: Window,
+    event_proxy: EventLoopProxy<UserEvent>,
 }
 
 struct App {
     state: Option<AppState>,
+    proxy: EventLoopProxy<UserEvent>,
 }
 
 impl AppState {
@@ -54,6 +58,36 @@ impl AppState {
         unsafe {
             self.gl.viewport(0, 0, new_width as i32, new_height as i32);
         }
+    }
+
+    fn error_nowindow(message: &str) {
+        let dialog = AsyncMessageDialog::new()
+            .set_title("Error")
+            .set_description(message)
+            .set_level(MessageLevel::Error)
+            .set_buttons(MessageButtons::Ok)
+            .show();
+
+        std::thread::spawn(move || {
+            futures::executor::block_on(dialog);
+        });
+    }
+
+    fn error_exit(&self, message: &str) {
+        let dialog = AsyncMessageDialog::new()
+            .set_parent(&self.window)
+            .set_title("Error")
+            .set_description(message)
+            .set_level(MessageLevel::Error)
+            .set_buttons(MessageButtons::Ok)
+            .show();
+
+        let proxy = self.event_proxy.clone();
+
+        std::thread::spawn(move || {
+            futures::executor::block_on(dialog);
+            let _ = proxy.send_event(UserEvent::ExitRequested);
+        });
     }
 }
 
@@ -122,6 +156,7 @@ impl App {
             gl,
             context,
             surface,
+            event_proxy: self.proxy.clone(),
         })
     }
 }
@@ -131,14 +166,16 @@ impl ApplicationHandler<UserEvent> for App {
         if self.state.is_none() {
             match self.new_window(event_loop) {
                 Ok(state) => self.state = Some(state),
-                Err(err) => println!("Error: {}", err),
+                Err(err) => AppState::error_nowindow(&err.to_string()),
             }
         }
 
         if let Some(state) = &mut self.state {
             let size = state.window.inner_size();
             state.resize(size.width, size.height);
-            state.render().unwrap();
+            if let Err(err) = state.render() {
+                state.error_exit(&err.to_string())
+            };
             state.window.set_visible(true);
             state.window.request_redraw();
         }
@@ -166,7 +203,9 @@ impl ApplicationHandler<UserEvent> for App {
                 }
             }
             WindowEvent::RedrawRequested => {
-                state.render().expect("Failed to render");
+                if let Err(err) = state.render() {
+                    state.error_exit(&err.to_string())
+                };
             }
 
             _ => (),
@@ -177,8 +216,8 @@ impl ApplicationHandler<UserEvent> for App {
 fn main() -> anyhow::Result<()> {
     let event_loop = EventLoop::<UserEvent>::with_user_event().build()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-
-    let mut app = App { state: None };
+    let proxy = event_loop.create_proxy();
+    let mut app = App { state: None, proxy };
     event_loop.run_app(&mut app)?;
     Ok(())
 }
