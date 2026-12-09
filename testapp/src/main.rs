@@ -1,17 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::num::NonZeroU32;
-
-use anyhow::Context;
-use glow::HasContext;
-use glutin::{
-    config::{ConfigTemplateBuilder, GlConfig},
-    context::{ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext},
-    display::{GetGlDisplay, GlDisplay},
-    surface::{GlSurface, Surface, SurfaceAttributesBuilder, SwapInterval, WindowSurface},
-};
-use glutin_winit::{DisplayBuilder, GlWindow};
-use raw_window_handle::HasWindowHandle;
 use rfd::{AsyncMessageDialog, MessageButtons, MessageLevel};
 use winit::{
     application::ApplicationHandler,
@@ -21,15 +9,16 @@ use winit::{
     window::{Window, WindowId},
 };
 
+use crate::gfx::Graphics;
+
+mod gfx;
+
 enum UserEvent {
     ExitRequested,
 }
 
 struct AppState {
-    gl: glow::Context,
-    surface: Surface<WindowSurface>,
-    context: PossiblyCurrentContext,
-
+    graphics: Graphics,
     window: Window,
     event_proxy: EventLoopProxy<UserEvent>,
 }
@@ -41,25 +30,15 @@ struct App {
 
 impl AppState {
     fn render(&self) -> anyhow::Result<()> {
-        unsafe {
-            self.gl.clear_color(0.1, 0.4, 0.5, 1.0);
-            self.gl.clear(glow::COLOR_BUFFER_BIT);
-        }
+        self.graphics.update();
         self.window.pre_present_notify();
-        self.surface.swap_buffers(&self.context)?;
+        self.graphics.present()?;
         self.window.request_redraw();
         Ok(())
     }
 
     fn resize(&self, new_width: u32, new_height: u32) {
-        self.surface.resize(
-            &self.context,
-            NonZeroU32::new(new_width).unwrap(),
-            NonZeroU32::new(new_height).unwrap(),
-        );
-        unsafe {
-            self.gl.viewport(0, 0, new_width as i32, new_height as i32);
-        }
+        self.graphics.resize(new_width, new_height);
     }
 
     fn error_nowindow(message: &str) {
@@ -100,24 +79,7 @@ impl App {
             .with_inner_size(PhysicalSize::new(960, 540))
             .with_visible(false);
 
-        //let window = event_loop.create_window(attributes)?;
-        let template = ConfigTemplateBuilder::new();
-        let display_builder = DisplayBuilder::new().with_window_attributes(Some(attributes));
-        let (mut window, gl_config) = display_builder
-            .build(event_loop, template, |configs| {
-                configs
-                    .reduce(|accum, config| {
-                        if config.num_samples() > accum.num_samples() {
-                            config
-                        } else {
-                            accum
-                        }
-                    })
-                    .unwrap()
-            })
-            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
-
-        let window = window.take().context("Window was not created")?;
+        let (window, graphics) = Graphics::new(attributes, event_loop)?;
 
         let target_monitor = window.current_monitor().or_else(|| window.available_monitors().next());
 
@@ -134,30 +96,9 @@ impl App {
             window.set_outer_position(centered_pos);
         }
 
-        let raw_window_handle = window.window_handle().context("Failed to get window handle")?.as_raw();
-
-        let gl_display = gl_config.display();
-        let context_attrs = ContextAttributesBuilder::new()
-            .with_context_api(ContextApi::OpenGl(Some(glutin::context::Version::new(3, 2))))
-            .build(Some(raw_window_handle));
-
-        let not_current_context = unsafe { gl_display.create_context(&gl_config, &context_attrs)? };
-
-        let attrs = window.build_surface_attributes(SurfaceAttributesBuilder::new())?;
-
-        let surface = unsafe { gl_display.create_window_surface(&gl_config, &attrs)? };
-
-        let context = not_current_context.make_current(&surface)?;
-
-        let _ = surface.set_swap_interval(&context, SwapInterval::Wait(NonZeroU32::new(1).unwrap()));
-
-        let gl = unsafe { glow::Context::from_loader_function_cstr(|s| gl_display.get_proc_address(s) as *const _) };
-
         Ok(AppState {
+            graphics,
             window,
-            gl,
-            context,
-            surface,
             event_proxy: self.proxy.clone(),
         })
     }
