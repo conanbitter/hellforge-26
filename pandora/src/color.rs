@@ -1,4 +1,4 @@
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, bitcode::Encode)]
 pub struct Color16(pub u16);
 
 pub struct Color32 {

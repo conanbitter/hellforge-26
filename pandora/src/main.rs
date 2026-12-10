@@ -5,6 +5,7 @@ use std::{fs, io::Write, path::Path};
 
 mod color;
 
+#[derive(bitcode::Encode)]
 struct PandoraImage {
     data: Vec<Color16>,
     pub width: u32,
@@ -77,11 +78,20 @@ fn save(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()> 
         file.write_all(&entry.to_le_bytes())?;
     }
 
+    file.flush()?;
+
+    Ok(())
+}
+
+fn encode(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()> {
+    let data = bitcode::encode(image);
+    fs::write(filename, &data)?;
     Ok(())
 }
 
 fn main() -> anyhow::Result<()> {
-    let im = load("assets/transparent.png")?;
-    save("assets/transparent.pim", &im)?;
+    let im = load("assets/image.png")?;
+    //save("assets/transparent.pim", &im)?;
+    encode("assets/image.bit", &im)?;
     Ok(())
 }
