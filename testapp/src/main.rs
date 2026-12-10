@@ -70,6 +70,10 @@ impl AppState {
             let _ = proxy.send_event(UserEvent::ExitRequested);
         });
     }
+
+    fn finish(&self) {
+        self.graphics.finish();
+    }
 }
 
 impl App {
@@ -153,6 +157,13 @@ impl ApplicationHandler<UserEvent> for App {
 
             _ => (),
         }
+    }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        let Some(state) = self.state.take() else {
+            return;
+        };
+        state.finish();
     }
 }
 

@@ -86,6 +86,12 @@ impl Graphics {
         ))
     }
 
+    pub fn finish(&self) {
+        unsafe {
+            self.gl.delete_vertex_array(self.vao);
+        }
+    }
+
     pub fn resize(&self, width: u32, height: u32) {
         self.surface.resize(
             &self.context,
