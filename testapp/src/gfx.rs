@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
-use anyhow::Context;
-use glow::HasContext;
+use anyhow::{Context, Error};
+use glow::{HasContext, NativeVertexArray};
 use glutin::{
     config::{ConfigTemplateBuilder, GlConfig},
     context::{ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext},
@@ -19,6 +19,7 @@ pub struct Graphics {
     gl: glow::Context,
     surface: Surface<WindowSurface>,
     context: PossiblyCurrentContext,
+    vao: NativeVertexArray,
 }
 
 impl Graphics {
@@ -63,7 +64,26 @@ impl Graphics {
 
         let gl = unsafe { glow::Context::from_loader_function_cstr(|s| gl_display.get_proc_address(s) as *const _) };
 
-        Ok((window, Graphics { gl, surface, context }))
+        unsafe {
+            gl.disable(glow::DEPTH_TEST);
+            gl.disable(glow::BLEND);
+        };
+
+        let vao = unsafe {
+            let vao = gl.create_vertex_array().map_err(Error::msg)?;
+            gl.bind_vertex_array(Some(vao));
+            vao
+        };
+
+        Ok((
+            window,
+            Graphics {
+                gl,
+                surface,
+                context,
+                vao,
+            },
+        ))
     }
 
     pub fn resize(&self, width: u32, height: u32) {
