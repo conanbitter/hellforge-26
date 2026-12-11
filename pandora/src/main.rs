@@ -1,4 +1,5 @@
 use image::ImageReader;
+use lz4_flex::compress_prepend_size;
 
 use crate::color::{Color16, Color32};
 use std::{fs, io::Write, path::Path};
@@ -85,13 +86,14 @@ fn save(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()> 
 
 fn encode(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()> {
     let data = bitcode::encode(image);
-    fs::write(filename, &data)?;
+    let compressed: Vec<u8> = compress_prepend_size(&data);
+    fs::write(filename, &compressed)?;
     Ok(())
 }
 
 fn main() -> anyhow::Result<()> {
-    let im = load("assets/image.png")?;
+    let im = load("assets/transparent.png")?;
     //save("assets/transparent.pim", &im)?;
-    encode("assets/image.bit", &im)?;
+    encode("assets/transparent.zbit", &im)?;
     Ok(())
 }
