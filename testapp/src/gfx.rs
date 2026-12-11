@@ -1,6 +1,6 @@
 use std::num::NonZeroU32;
 
-use anyhow::{Context, Error};
+use anyhow::{Context, Error, bail};
 use glow::{HasContext, NativeVertexArray};
 use glutin::{
     config::{ConfigTemplateBuilder, GlConfig},
@@ -20,6 +20,7 @@ pub struct Graphics {
     surface: Surface<WindowSurface>,
     context: PossiblyCurrentContext,
     vao: NativeVertexArray,
+    program: glow::Program,
 }
 
 impl Graphics {
@@ -67,6 +68,7 @@ impl Graphics {
         unsafe {
             gl.disable(glow::DEPTH_TEST);
             gl.disable(glow::BLEND);
+            gl.clear_color(0.1, 0.4, 0.5, 1.0);
         };
 
         let vao = unsafe {
@@ -75,6 +77,8 @@ impl Graphics {
             vao
         };
 
+        let program = unsafe { compile_program(&gl, VERTEX_SHADER, FRAGMENT_SHADER)? };
+
         Ok((
             window,
             Graphics {
@@ -82,6 +86,7 @@ impl Graphics {
                 surface,
                 context,
                 vao,
+                program,
             },
         ))
     }
@@ -105,8 +110,9 @@ impl Graphics {
 
     pub fn update(&self) {
         unsafe {
-            self.gl.clear_color(0.1, 0.4, 0.5, 1.0);
             self.gl.clear(glow::COLOR_BUFFER_BIT);
+            self.gl.use_program(Some(self.program));
+            self.gl.draw_arrays(glow::TRIANGLES, 0, 6);
         }
     }
 
@@ -115,3 +121,73 @@ impl Graphics {
         Ok(())
     }
 }
+
+unsafe fn compile_shader(gl: &glow::Context, code: &str, shader_type: u32) -> anyhow::Result<glow::Shader> {
+    unsafe {
+        let shader = gl
+            .create_shader(shader_type)
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        gl.shader_source(shader, code);
+        gl.compile_shader(shader);
+        if !gl.get_shader_compile_status(shader) {
+            bail!(gl.get_shader_info_log(shader))
+        }
+
+        Ok(shader)
+    }
+}
+
+unsafe fn compile_program(gl: &glow::Context, vertex_code: &str, fragment_code: &str) -> anyhow::Result<glow::Program> {
+    unsafe {
+        let vertex_shader = compile_shader(gl, vertex_code, glow::VERTEX_SHADER)?;
+        let fragment_shader = compile_shader(gl, fragment_code, glow::FRAGMENT_SHADER)?;
+
+        let program = gl.create_program().map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        gl.attach_shader(program, vertex_shader);
+        gl.attach_shader(program, fragment_shader);
+        gl.link_program(program);
+
+        if !gl.get_program_link_status(program) {
+            bail!(gl.get_program_info_log(program));
+        }
+
+        gl.detach_shader(program, vertex_shader);
+        gl.delete_shader(vertex_shader);
+        gl.detach_shader(program, fragment_shader);
+        gl.delete_shader(fragment_shader);
+
+        Ok(program)
+    }
+}
+
+const VERTEX_SHADER: &str = r"
+#version 150
+
+const vec4 verts[6] = vec4[6](
+    vec4(0.0, 0.0, 0.0, 1.0),
+    vec4(1.0, 0.0, 1.0, 1.0),
+    vec4(0.0, 1.0, 0.0, 0.0),
+    vec4(0.0, 1.0, 1.0, 1.0),
+    vec4(1.0, 0.0, 1.0, 0.0),
+    vec4(1.0, 1.0, 0.0, 0.0)
+);
+
+out vec2 fragUV;
+
+void main() {
+    gl_Position = vec4(verts[gl_VertexID].xy-vec2(0.5,0.5), 0.0, 1.0);
+    fragUV = verts[gl_VertexID].pq;
+}
+";
+
+const FRAGMENT_SHADER: &str = r"
+#version 150
+
+in vec2 fragUV;
+
+out vec4 outputColor;
+
+void main() {
+    outputColor = vec4(0.2, 0.3, 0.4, 1.0);
+}
+";

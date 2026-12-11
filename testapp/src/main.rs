@@ -41,7 +41,7 @@ impl AppState {
         self.graphics.resize(new_width, new_height);
     }
 
-    fn error_nowindow(message: &str) {
+    fn error_nowindow(message: &str, proxy: &EventLoopProxy<UserEvent>) {
         let dialog = AsyncMessageDialog::new()
             .set_title("Error")
             .set_description(message)
@@ -49,8 +49,11 @@ impl AppState {
             .set_buttons(MessageButtons::Ok)
             .show();
 
+        let proxy = proxy.clone();
+
         std::thread::spawn(move || {
             futures::executor::block_on(dialog);
+            let _ = proxy.send_event(UserEvent::ExitRequested);
         });
     }
 
@@ -113,7 +116,7 @@ impl ApplicationHandler<UserEvent> for App {
         if self.state.is_none() {
             match self.new_window(event_loop) {
                 Ok(state) => self.state = Some(state),
-                Err(err) => AppState::error_nowindow(&err.to_string()),
+                Err(err) => AppState::error_nowindow(&err.to_string(), &self.proxy),
             }
         }
 
