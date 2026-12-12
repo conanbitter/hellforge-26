@@ -30,8 +30,8 @@ impl From<Color32> for Color16 {
     fn from(color: Color32) -> Self {
         if color.a > 0 {
             let r = reduce_bits(color.r);
-            let g = reduce_bits(color.g >> 3);
-            let b = reduce_bits(color.b >> 3);
+            let g = reduce_bits(color.g);
+            let b = reduce_bits(color.b);
             let result = r << 10 | g << 5 | b;
             Color16(result)
         } else {

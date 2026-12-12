@@ -12,3 +12,4 @@ glutin-winit = "0.5.0"
 raw-window-handle = "0.6.2"
 rfd = "0.18.0"
 winit = "0.30.13"
+zerocopy = { version = "0.8.66", features = ["derive"] }

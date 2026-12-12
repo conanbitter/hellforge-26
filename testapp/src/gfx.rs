@@ -11,9 +11,12 @@ use glutin::{
 use glutin_winit::{DisplayBuilder, GlWindow};
 use raw_window_handle::HasWindowHandle;
 use winit::{
+    dpi::PhysicalSize,
     event_loop::ActiveEventLoop,
     window::{Window, WindowAttributes},
 };
+
+use crate::image::Image;
 
 pub struct Graphics {
     gl: glow::Context,
@@ -21,6 +24,7 @@ pub struct Graphics {
     context: PossiblyCurrentContext,
     vao: NativeVertexArray,
     program: glow::Program,
+    frame: glow::NativeTexture,
 }
 
 impl Graphics {
@@ -69,12 +73,36 @@ impl Graphics {
             gl.disable(glow::DEPTH_TEST);
             gl.disable(glow::BLEND);
             gl.clear_color(0.1, 0.4, 0.5, 1.0);
+            gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
         };
 
         let vao = unsafe {
             let vao = gl.create_vertex_array().map_err(Error::msg)?;
             gl.bind_vertex_array(Some(vao));
             vao
+        };
+
+        let size = PhysicalSize::new(320, 180);
+
+        let frame = unsafe {
+            let tex = gl.create_texture().map_err(Error::msg)?;
+            gl.active_texture(glow::TEXTURE0);
+            gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::NEAREST as i32);
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::NEAREST as i32);
+            gl.tex_image_2d(
+                glow::TEXTURE_2D,
+                0,
+                glow::RGBA as i32,
+                size.width as i32,
+                size.height as i32,
+                0,
+                glow::BGRA,
+                glow::UNSIGNED_SHORT_1_5_5_5_REV,
+                glow::PixelUnpackData::Slice(None),
+            );
+
+            tex
         };
 
         let program = unsafe { compile_program(&gl, VERTEX_SHADER, FRAGMENT_SHADER)? };
@@ -87,13 +115,16 @@ impl Graphics {
                 context,
                 vao,
                 program,
+                frame,
             },
         ))
     }
 
     pub fn finish(&self) {
         unsafe {
+            self.gl.delete_texture(self.frame);
             self.gl.delete_vertex_array(self.vao);
+            self.gl.delete_program(self.program);
         }
     }
 
@@ -108,9 +139,21 @@ impl Graphics {
         }
     }
 
-    pub fn update(&self) {
+    pub fn update(&self, source: &Image) {
         unsafe {
             self.gl.clear(glow::COLOR_BUFFER_BIT);
+            self.gl.bind_texture(glow::TEXTURE_2D, Some(self.frame));
+            self.gl.tex_sub_image_2d(
+                glow::TEXTURE_2D,
+                0,
+                0,
+                0,
+                source.width as i32,
+                source.height as i32,
+                glow::BGRA,
+                glow::UNSIGNED_SHORT_1_5_5_5_REV,
+                glow::PixelUnpackData::Slice(Some(source.raw_data())),
+            );
             self.gl.use_program(Some(self.program));
             self.gl.draw_arrays(glow::TRIANGLES, 0, 6);
         }
@@ -151,6 +194,9 @@ unsafe fn compile_program(gl: &glow::Context, vertex_code: &str, fragment_code: 
             bail!(gl.get_program_info_log(program));
         }
 
+        let tex_loc = gl.get_uniform_location(program, "tex");
+        gl.uniform_1_i32(tex_loc.as_ref(), 0);
+
         gl.detach_shader(program, vertex_shader);
         gl.delete_shader(vertex_shader);
         gl.detach_shader(program, fragment_shader);
@@ -165,11 +211,11 @@ const VERTEX_SHADER: &str = r"
 
 const vec4 verts[6] = vec4[6](
     vec4(0.0, 0.0, 0.0, 1.0),
-    vec4(1.0, 0.0, 1.0, 1.0),
     vec4(0.0, 1.0, 0.0, 0.0),
-    vec4(0.0, 1.0, 1.0, 1.0),
-    vec4(1.0, 0.0, 1.0, 0.0),
-    vec4(1.0, 1.0, 0.0, 0.0)
+    vec4(1.0, 1.0, 1.0, 0.0),
+    vec4(0.0, 0.0, 0.0, 1.0),
+    vec4(1.0, 1.0, 1.0, 0.0),
+    vec4(1.0, 0.0, 1.0, 1.0)
 );
 
 out vec2 fragUV;
@@ -183,11 +229,13 @@ void main() {
 const FRAGMENT_SHADER: &str = r"
 #version 150
 
+uniform sampler2D tex;
+
 in vec2 fragUV;
 
 out vec4 outputColor;
 
 void main() {
-    outputColor = vec4(0.2, 0.3, 0.4, 1.0);
+    outputColor = vec4(texture(tex, fragUV).rgb, 1.0);
 }
 ";

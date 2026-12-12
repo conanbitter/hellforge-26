@@ -9,9 +9,11 @@ use winit::{
     window::{Window, WindowId},
 };
 
-use crate::gfx::Graphics;
+use crate::{color::Color, gfx::Graphics, image::Image};
 
+mod color;
 mod gfx;
+mod image;
 
 enum UserEvent {
     ExitRequested,
@@ -21,6 +23,7 @@ struct AppState {
     graphics: Graphics,
     window: Window,
     event_proxy: EventLoopProxy<UserEvent>,
+    frame: Image,
 }
 
 struct App {
@@ -30,7 +33,7 @@ struct App {
 
 impl AppState {
     fn render(&self) -> anyhow::Result<()> {
-        self.graphics.update();
+        self.graphics.update(&self.frame);
         self.window.pre_present_notify();
         self.graphics.present()?;
         self.window.request_redraw();
@@ -80,10 +83,10 @@ impl AppState {
 }
 
 impl App {
-    fn new_window(&mut self, event_loop: &ActiveEventLoop) -> anyhow::Result<AppState> {
+    fn new_window(&mut self, event_loop: &ActiveEventLoop, width: u32, height: u32) -> anyhow::Result<AppState> {
         let attributes = Window::default_attributes()
             .with_title("HellForge")
-            .with_inner_size(PhysicalSize::new(960, 540))
+            .with_inner_size(PhysicalSize::new(width as i32, height as i32))
             .with_visible(false);
 
         let (window, graphics) = Graphics::new(attributes, event_loop)?;
@@ -103,10 +106,19 @@ impl App {
             window.set_outer_position(centered_pos);
         }
 
+        let mut frame = Image::new(320, 180);
+        frame.fill(Color::from_rgba(100, 150, 200, 255));
+        frame.put_pixel(200, 100, Color::WHITE);
+        for x in 0..320 as i64 {
+            let y = x % 180 as i64;
+            frame.put_pixel(x, y, Color::WHITE);
+        }
+
         Ok(AppState {
             graphics,
             window,
             event_proxy: self.proxy.clone(),
+            frame,
         })
     }
 }
@@ -114,7 +126,7 @@ impl App {
 impl ApplicationHandler<UserEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
-            match self.new_window(event_loop) {
+            match self.new_window(event_loop, 960, 540) {
                 Ok(state) => self.state = Some(state),
                 Err(err) => AppState::error_nowindow(&err.to_string(), &self.proxy),
             }
