@@ -15,7 +15,7 @@ use winit::{
     window::{Window, WindowAttributes},
 };
 
-use crate::{FRect, image::Image};
+use crate::{geometry::FRect, image::Image};
 
 pub struct Graphics {
     gl: glow::Context,
