@@ -24,6 +24,7 @@ pub struct AppConfig {
     pub initial_scale: u32,
     pub integer_scaling: bool,
     pub title: String,
+    pub border_color: Color,
 }
 
 struct AppData {
@@ -55,6 +56,7 @@ impl Default for AppConfig {
             initial_scale: 1,
             integer_scaling: true,
             title: String::from("Pixel Anvil"),
+            border_color: Color::SIGNATURE_BLUE,
         }
     }
 }
@@ -141,7 +143,8 @@ impl AppWindow {
             .with_min_inner_size(PhysicalSize::new(frame_width, frame_height))
             .with_visible(false); // window is hidden until first frame rendered
 
-        let (window, graphics) = Graphics::new(attributes, event_loop, config.width, config.height)?;
+        let (window, graphics) =
+            Graphics::new(attributes, event_loop, config.width, config.height, config.border_color)?;
 
         // Center window
         let target_monitor = window.current_monitor().or_else(|| window.available_monitors().next());

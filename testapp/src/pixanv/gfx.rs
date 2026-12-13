@@ -15,7 +15,7 @@ use winit::{
     window::{Window, WindowAttributes},
 };
 
-use super::{geometry::FRect, image::Image};
+use super::{color::Color, geometry::FRect, image::Image};
 
 pub struct Graphics {
     gl: glow::Context,
@@ -33,6 +33,7 @@ impl Graphics {
         event_loop: &ActiveEventLoop,
         frame_width: u32,
         frame_height: u32,
+        border_color: Color,
     ) -> anyhow::Result<(Window, Graphics)> {
         let template = ConfigTemplateBuilder::new();
         let display_builder = DisplayBuilder::new().with_window_attributes(Some(window_attributes));
@@ -71,10 +72,11 @@ impl Graphics {
 
         let gl = unsafe { glow::Context::from_loader_function_cstr(|s| gl_display.get_proc_address(s) as *const _) };
 
+        let (br, bg, bb, _) = border_color.to_rgba();
         unsafe {
             gl.disable(glow::DEPTH_TEST);
             gl.disable(glow::BLEND);
-            gl.clear_color(0.1, 0.4, 0.5, 1.0);
+            gl.clear_color(br, bg, bb, 1.0);
             gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
         };
 
