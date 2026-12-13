@@ -1,3 +1,5 @@
+use std::ops::Mul;
+
 #[derive(Debug, Clone, Copy, PartialEq, zerocopy::IntoBytes, zerocopy::Immutable)]
 pub struct Color(pub u16);
 
@@ -12,6 +14,10 @@ impl Color {
     pub const WHITE: Color = Color::from_rgba(255, 255, 255, 255);
     pub const SIGNATURE_BLUE: Color = Color::from_rgba(58, 90, 115, 255);
 
+    const fn compose(r: u16, g: u16, b: u16) -> Color {
+        Color(r << 10 | g << 5 | b)
+    }
+
     pub const fn from_rgba(r: u8, g: u8, b: u8, a: u8) -> Color {
         if a == 0 {
             Color::TRANSPARENT
@@ -19,17 +25,23 @@ impl Color {
             let r = reduce_bits(r);
             let g = reduce_bits(g);
             let b = reduce_bits(b);
-            Color(r << 10 | g << 5 | b)
+            Color::compose(r, g, b)
         }
+    }
+
+    pub const fn decompose(self) -> (u16, u16, u16) {
+        let r = (self.0 >> 10) & 31;
+        let g = (self.0 >> 5) & 31;
+        let b = self.0 & 31;
+
+        (r, g, b)
     }
 
     pub const fn to_rgba(self) -> (f32, f32, f32, f32) {
         if self.is_transparent() {
             (0.0, 0.0, 0.0, 0.0)
         } else {
-            let r = (self.0 >> 10) & 31;
-            let g = (self.0 >> 5) & 31;
-            let b = self.0 & 31;
+            let (r, g, b) = self.decompose();
 
             (r as f32 / 31.0, g as f32 / 31.0, b as f32 / 31.0, 1.0)
         }
@@ -43,5 +55,42 @@ impl Color {
 impl Default for Color {
     fn default() -> Self {
         Color::BLACK
+    }
+}
+
+impl Mul<Self> for Color {
+    type Output = Self;
+
+    fn mul(self, rhs: Self) -> Self::Output {
+        if self.is_transparent() || rhs.is_transparent() {
+            return Color::TRANSPARENT;
+        }
+
+        let (lr, lg, lb) = self.decompose();
+        let (rr, rg, rb) = rhs.decompose();
+
+        let r = lr * rr / 31;
+        let g = lg * rg / 31;
+        let b = lb * rb / 31;
+
+        Color::compose(r, g, b)
+    }
+}
+
+impl Mul<f32> for Color {
+    type Output = Self;
+
+    fn mul(self, rhs: f32) -> Self::Output {
+        if self.is_transparent() {
+            Color::TRANSPARENT
+        } else {
+            let k = rhs.max(0.0);
+            let (r, g, b) = self.decompose();
+            let r = ((r as f32 * k).round() as u16).min(31);
+            let g = ((g as f32 * k).round() as u16).min(31);
+            let b = ((b as f32 * k).round() as u16).min(31);
+
+            Color::compose(r, g, b)
+        }
     }
 }
