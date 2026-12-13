@@ -29,6 +29,26 @@ struct AppState {
 struct App {
     state: Option<AppState>,
     proxy: EventLoopProxy<UserEvent>,
+    title: String,
+    config: AppConfig,
+}
+
+struct AppConfig {
+    width: u32,
+    height: u32,
+    initial_scale: u32,
+    integer_scaling: bool,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            width: 320,
+            height: 200,
+            initial_scale: 1,
+            integer_scaling: true,
+        }
+    }
 }
 
 impl AppState {
@@ -83,13 +103,28 @@ impl AppState {
 }
 
 impl App {
-    fn new_window(&mut self, event_loop: &ActiveEventLoop, width: u32, height: u32) -> anyhow::Result<AppState> {
+    fn new(event_loop: &EventLoop<UserEvent>, title: &str, config: AppConfig) -> App {
+        App {
+            state: None,
+            proxy: event_loop.create_proxy(),
+            title: String::from(title),
+            config,
+        }
+    }
+
+    fn new_window(&mut self, event_loop: &ActiveEventLoop) -> anyhow::Result<AppState> {
+        let window_width = (self.config.width * self.config.initial_scale) as i32;
+        let window_height = (self.config.height * self.config.initial_scale) as i32;
+        let frame_width = self.config.width;
+        let frame_height = self.config.height;
+
         let attributes = Window::default_attributes()
-            .with_title("HellForge")
-            .with_inner_size(PhysicalSize::new(width as i32, height as i32))
+            .with_title(&self.title)
+            .with_inner_size(PhysicalSize::new(window_width, window_height))
+            .with_min_inner_size(PhysicalSize::new(frame_width, frame_height))
             .with_visible(false);
 
-        let (window, graphics) = Graphics::new(attributes, event_loop)?;
+        let (window, graphics) = Graphics::new(attributes, event_loop, self.config.width, self.config.height)?;
 
         let target_monitor = window.current_monitor().or_else(|| window.available_monitors().next());
 
@@ -106,11 +141,10 @@ impl App {
             window.set_outer_position(centered_pos);
         }
 
-        let mut frame = Image::new(320, 180);
-        frame.fill(Color::from_rgba(100, 150, 200, 255));
-        frame.put_pixel(200, 100, Color::WHITE);
-        for x in 0..320 as i64 {
-            let y = x % 180 as i64;
+        let mut frame = Image::new(frame_width, frame_height);
+        frame.fill(Color::from_rgba(100, 120, 150, 255));
+        for x in 0..frame_width as i64 {
+            let y = x % frame_height as i64;
             frame.put_pixel(x, y, Color::WHITE);
         }
 
@@ -126,7 +160,7 @@ impl App {
 impl ApplicationHandler<UserEvent> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
-            match self.new_window(event_loop, 960, 540) {
+            match self.new_window(event_loop) {
                 Ok(state) => self.state = Some(state),
                 Err(err) => AppState::error_nowindow(&err.to_string(), &self.proxy),
             }
@@ -185,8 +219,13 @@ impl ApplicationHandler<UserEvent> for App {
 fn main() -> anyhow::Result<()> {
     let event_loop = EventLoop::<UserEvent>::with_user_event().build()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let proxy = event_loop.create_proxy();
-    let mut app = App { state: None, proxy };
+
+    let config = AppConfig {
+        initial_scale: 3,
+        ..Default::default()
+    };
+
+    let mut app = App::new(&event_loop, "HellForge", config);
     event_loop.run_app(&mut app)?;
     Ok(())
 }

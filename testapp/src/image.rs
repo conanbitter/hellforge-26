@@ -40,4 +40,10 @@ impl Image {
     pub fn raw_data(&self) -> &[u8] {
         self.data.as_bytes()
     }
+
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.data.resize_with((width * height) as usize, Default::default);
+        self.width = width;
+        self.height = height;
+    }
 }

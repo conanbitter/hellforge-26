@@ -31,6 +31,8 @@ impl Graphics {
     pub fn new(
         window_attributes: WindowAttributes,
         event_loop: &ActiveEventLoop,
+        frame_width: u32,
+        frame_height: u32,
     ) -> anyhow::Result<(Window, Graphics)> {
         let template = ConfigTemplateBuilder::new();
         let display_builder = DisplayBuilder::new().with_window_attributes(Some(window_attributes));
@@ -82,8 +84,6 @@ impl Graphics {
             vao
         };
 
-        let size = PhysicalSize::new(320, 180);
-
         let frame = unsafe {
             let tex = gl.create_texture().map_err(Error::msg)?;
             gl.active_texture(glow::TEXTURE0);
@@ -94,8 +94,8 @@ impl Graphics {
                 glow::TEXTURE_2D,
                 0,
                 glow::RGBA as i32,
-                size.width as i32,
-                size.height as i32,
+                frame_width as i32,
+                frame_height as i32,
                 0,
                 glow::BGRA,
                 glow::UNSIGNED_SHORT_1_5_5_5_REV,
@@ -221,7 +221,7 @@ const vec4 verts[6] = vec4[6](
 out vec2 fragUV;
 
 void main() {
-    gl_Position = vec4(verts[gl_VertexID].xy-vec2(0.5,0.5), 0.0, 1.0);
+    gl_Position = vec4((verts[gl_VertexID].xy-vec2(0.5,0.5))*2.0, 0.0, 1.0);
     fragUV = verts[gl_VertexID].pq;
 }
 ";
