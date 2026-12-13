@@ -1,4 +1,4 @@
-use std::cmp::min;
+use std::cmp::{max, min};
 
 #[derive(Clone, Copy)]
 pub struct IRect {
@@ -14,6 +14,34 @@ pub struct FRect {
     pub y: f32,
     pub width: f32,
     pub height: f32,
+}
+
+impl IRect {
+    pub fn move_to(self, x: i32, y: i32) -> Self {
+        Self {
+            x,
+            y,
+            width: self.width,
+            height: self.height,
+        }
+    }
+
+    pub fn intersect(rect1: Self, rect2: Self) -> Self {
+        let left = max(rect1.x, rect2.x);
+        let top = max(rect1.y, rect2.y);
+        let right = min(rect1.x + rect1.width, rect2.x + rect2.width);
+        let bottom = min(rect1.y + rect1.height, rect2.y + rect2.height);
+
+        let width = max(0, right - left);
+        let height = max(0, bottom - top);
+
+        Self {
+            x: left,
+            y: top,
+            width,
+            height,
+        }
+    }
 }
 
 pub fn adjust_frame(

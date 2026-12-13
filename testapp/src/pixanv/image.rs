@@ -1,6 +1,6 @@
 use zerocopy::IntoBytes;
 
-use super::color::Color;
+use super::{color::Color, geometry::IRect};
 
 pub struct Image {
     data: Vec<Color>,
@@ -45,5 +45,14 @@ impl Image {
         self.data.resize_with((width * height) as usize, Default::default);
         self.width = width;
         self.height = height;
+    }
+
+    pub fn get_bounds(&self) -> IRect {
+        return IRect {
+            x: 0,
+            y: 0,
+            width: self.width as i32,
+            height: self.height as i32,
+        };
     }
 }
