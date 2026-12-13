@@ -1,5 +1,3 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
 use rfd::{AsyncMessageDialog, MessageButtons, MessageLevel};
 use winit::{
     application::ApplicationHandler,
@@ -9,43 +7,44 @@ use winit::{
     window::{Window, WindowId},
 };
 
-use crate::{
+use super::{
     color::Color,
     geometry::{IRect, adjust_frame},
     gfx::Graphics,
     image::Image,
 };
 
-mod color;
-mod geometry;
-mod gfx;
-mod image;
-
 enum UserEvent {
     ExitRequested,
 }
 
-struct AppState {
+pub struct AppConfig {
+    pub width: u32,
+    pub height: u32,
+    pub initial_scale: u32,
+    pub integer_scaling: bool,
+    pub title: String,
+}
+
+struct AppData {
     graphics: Graphics,
     window: Window,
-    event_proxy: EventLoopProxy<UserEvent>,
     frame: Image,
     integer_scaling: bool,
     viewport: IRect,
 }
 
-struct App {
-    state: Option<AppState>,
-    proxy: EventLoopProxy<UserEvent>,
-    title: String,
-    config: AppConfig,
+enum AppState {
+    Config(AppConfig),
+    Ready(Box<AppData>),
+    Finished,
 }
 
-struct AppConfig {
-    width: u32,
-    height: u32,
-    initial_scale: u32,
-    integer_scaling: bool,
+pub struct AppWindow {
+    state: AppState,
+    proxy: EventLoopProxy<UserEvent>,
+    window_width: u32,
+    window_height: u32,
 }
 
 impl Default for AppConfig {
@@ -55,11 +54,12 @@ impl Default for AppConfig {
             height: 200,
             initial_scale: 1,
             integer_scaling: true,
+            title: String::from("Pixel Anvil"),
         }
     }
 }
 
-impl AppState {
+impl AppData {
     fn render(&self) -> anyhow::Result<()> {
         self.graphics.update(&self.frame);
         self.window.pre_present_notify();
@@ -80,68 +80,70 @@ impl AppState {
         self.viewport = viewport;
     }
 
-    fn error_nowindow(message: &str, proxy: &EventLoopProxy<UserEvent>) {
-        let dialog = AsyncMessageDialog::new()
-            .set_title("Error")
-            .set_description(message)
-            .set_level(MessageLevel::Error)
-            .set_buttons(MessageButtons::Ok)
-            .show();
-
-        let proxy = proxy.clone();
-
-        std::thread::spawn(move || {
-            futures::executor::block_on(dialog);
-            let _ = proxy.send_event(UserEvent::ExitRequested);
-        });
-    }
-
-    fn error_exit(&self, message: &str) {
-        let dialog = AsyncMessageDialog::new()
-            .set_parent(&self.window)
-            .set_title("Error")
-            .set_description(message)
-            .set_level(MessageLevel::Error)
-            .set_buttons(MessageButtons::Ok)
-            .show();
-
-        let proxy = self.event_proxy.clone();
-
-        std::thread::spawn(move || {
-            futures::executor::block_on(dialog);
-            let _ = proxy.send_event(UserEvent::ExitRequested);
-        });
-    }
-
     fn finish(&self) {
         self.graphics.finish();
     }
 }
 
-impl App {
-    fn new(event_loop: &EventLoop<UserEvent>, title: &str, config: AppConfig) -> App {
-        App {
-            state: None,
+impl AppWindow {
+    pub fn run(config: AppConfig) {
+        let event_loop = match EventLoop::<UserEvent>::with_user_event().build() {
+            Ok(result) => result,
+            Err(error) => {
+                AppWindow::error_message(&error.to_string(), None);
+                return;
+            }
+        };
+        event_loop.set_control_flow(ControlFlow::Poll);
+
+        let mut app = AppWindow {
+            state: AppState::Config(config),
             proxy: event_loop.create_proxy(),
-            title: String::from(title),
-            config,
-        }
+            window_width: 0,
+            window_height: 0,
+        };
+
+        match event_loop.run_app(&mut app) {
+            Ok(_) => {}
+            Err(error) => {
+                AppWindow::error_message(&error.to_string(), Some(&app.proxy));
+            }
+        };
     }
 
-    fn new_window(&mut self, event_loop: &ActiveEventLoop) -> anyhow::Result<AppState> {
-        let window_width = (self.config.width * self.config.initial_scale) as i32;
-        let window_height = (self.config.height * self.config.initial_scale) as i32;
-        let frame_width = self.config.width;
-        let frame_height = self.config.height;
+    fn error_message(message: &str, proxy: Option<&EventLoopProxy<UserEvent>>) {
+        let dialog = AsyncMessageDialog::new()
+            .set_title("Error")
+            .set_description(message)
+            .set_level(MessageLevel::Error)
+            .set_buttons(MessageButtons::Ok)
+            .show();
+
+        let proxy = proxy.cloned();
+
+        std::thread::spawn(move || {
+            futures::executor::block_on(dialog);
+            if let Some(proxy) = proxy {
+                let _ = proxy.send_event(UserEvent::ExitRequested);
+            }
+        });
+    }
+
+    fn new_window(event_loop: &ActiveEventLoop, config: &AppConfig) -> anyhow::Result<AppData> {
+        let window_width = (config.width * config.initial_scale) as i32;
+        let window_height = (config.height * config.initial_scale) as i32;
+        let frame_width = config.width;
+        let frame_height = config.height;
 
         let attributes = Window::default_attributes()
-            .with_title(&self.title)
+            .with_title(&config.title)
             .with_inner_size(PhysicalSize::new(window_width, window_height))
             .with_min_inner_size(PhysicalSize::new(frame_width, frame_height))
-            .with_visible(false);
+            .with_visible(false); // window is hidden until first frame rendered
 
-        let (window, graphics) = Graphics::new(attributes, event_loop, self.config.width, self.config.height)?;
+        let (window, graphics) = Graphics::new(attributes, event_loop, config.width, config.height)?;
 
+        // Center window
         let target_monitor = window.current_monitor().or_else(|| window.available_monitors().next());
 
         if let Some(monitor) = target_monitor {
@@ -164,12 +166,11 @@ impl App {
             frame.put_pixel(x, y, Color::WHITE);
         }
 
-        Ok(AppState {
+        Ok(AppData {
             graphics,
             window,
-            event_proxy: self.proxy.clone(),
             frame,
-            integer_scaling: self.config.integer_scaling,
+            integer_scaling: config.integer_scaling,
             viewport: IRect {
                 x: 0,
                 y: 0,
@@ -180,24 +181,32 @@ impl App {
     }
 }
 
-impl ApplicationHandler<UserEvent> for App {
+impl ApplicationHandler<UserEvent> for AppWindow {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.state.is_none() {
-            match self.new_window(event_loop) {
-                Ok(state) => self.state = Some(state),
-                Err(err) => AppState::error_nowindow(&err.to_string(), &self.proxy),
-            }
-        }
+        let AppState::Config(config) = &self.state else {
+            return;
+        };
 
-        if let Some(state) = &mut self.state {
-            let size = state.window.inner_size();
-            state.resize(size.width, size.height);
-            if let Err(err) = state.render() {
-                state.error_exit(&err.to_string())
-            };
-            state.window.set_visible(true);
-            state.window.request_redraw();
-        }
+        let mut app_data = match AppWindow::new_window(event_loop, config) {
+            Ok(res) => res,
+            Err(err) => {
+                AppWindow::error_message(&err.to_string(), Some(&self.proxy));
+                return;
+            }
+        };
+
+        // Resize and render first frame
+        let size = app_data.window.inner_size();
+        app_data.resize(size.width, size.height);
+        if let Err(err) = app_data.render() {
+            AppWindow::error_message(&err.to_string(), Some(&self.proxy));
+        };
+        app_data.window.set_visible(true);
+        app_data.window.request_redraw();
+
+        self.state = AppState::Ready(Box::new(app_data));
+        self.window_width = size.width;
+        self.window_height = size.height;
     }
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: UserEvent) {
@@ -207,7 +216,7 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _window_id: WindowId, event: WindowEvent) {
-        let Some(state) = self.state.as_mut() else {
+        let AppState::Ready(state) = &mut self.state else {
             return;
         };
 
@@ -217,13 +226,19 @@ impl ApplicationHandler<UserEvent> for App {
             }
 
             WindowEvent::Resized(size) => {
-                if size.width > 0 && size.height > 0 {
+                if size.width > 0
+                    && size.height > 0
+                    && (size.width != self.window_width || size.height != self.window_height)
+                {
                     state.resize(size.width, size.height);
+                    self.window_width = size.width;
+                    self.window_height = size.height;
                 }
             }
+
             WindowEvent::RedrawRequested => {
                 if let Err(err) = state.render() {
-                    state.error_exit(&err.to_string())
+                    AppWindow::error_message(&err.to_string(), Some(&self.proxy));
                 };
             }
 
@@ -232,23 +247,9 @@ impl ApplicationHandler<UserEvent> for App {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
-        let Some(state) = self.state.take() else {
+        let AppState::Ready(state) = std::mem::replace(&mut self.state, AppState::Finished) else {
             return;
         };
         state.finish();
     }
-}
-
-fn main() -> anyhow::Result<()> {
-    let event_loop = EventLoop::<UserEvent>::with_user_event().build()?;
-    event_loop.set_control_flow(ControlFlow::Poll);
-
-    let config = AppConfig {
-        initial_scale: 3,
-        ..Default::default()
-    };
-
-    let mut app = App::new(&event_loop, "HellForge", config);
-    event_loop.run_app(&mut app)?;
-    Ok(())
 }

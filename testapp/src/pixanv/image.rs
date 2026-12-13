@@ -1,6 +1,6 @@
 use zerocopy::IntoBytes;
 
-use crate::color::Color;
+use super::color::Color;
 
 pub struct Image {
     data: Vec<Color>,
