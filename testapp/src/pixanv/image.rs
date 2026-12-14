@@ -4,8 +4,8 @@ use super::{color::Color, geometry::IRect};
 
 pub struct Image {
     data: Vec<Color>,
-    pub width: u32,
-    pub height: u32,
+    width: u32,
+    height: u32,
     has_transparency: bool,
 }
 
@@ -19,18 +19,33 @@ impl Image {
         }
     }
 
-    pub fn put_pixel(&mut self, x: i64, y: i64, color: Color) {
-        if x < 0 || x >= self.width as i64 || y < 0 || y >= self.height as i64 {
-            return;
-        }
-        self.data[(x + y * self.width as i64) as usize] = color;
+    #[inline]
+    pub fn width(&self) -> u32 {
+        self.width
     }
 
-    pub fn get_pixel(&self, x: i64, y: i64) -> Color {
-        let x = x.rem_euclid(self.width as i64);
-        let y = y.rem_euclid(self.height as i64);
+    #[inline]
+    pub fn height(&self) -> u32 {
+        self.height
+    }
 
-        self.data[(x + y * self.width as i64) as usize]
+    #[inline]
+    pub fn has_transparency(&self) -> bool {
+        self.has_transparency
+    }
+
+    pub fn put_pixel(&mut self, x: i32, y: i32, color: Color) {
+        if x < 0 || x >= self.width as i32 || y < 0 || y >= self.height as i32 {
+            return;
+        }
+        self.data[(x + y * self.width as i32) as usize] = color;
+    }
+
+    pub fn get_pixel(&self, x: i32, y: i32) -> Color {
+        let x = x.rem_euclid(self.width as i32);
+        let y = y.rem_euclid(self.height as i32);
+
+        self.data[(x + y * self.width as i32) as usize]
     }
 
     pub fn fill(&mut self, color: Color) {
