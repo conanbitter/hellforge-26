@@ -1,3 +1,6 @@
+use std::{fs, io::Read, path::Path};
+
+use anyhow::bail;
 use zerocopy::IntoBytes;
 
 use super::{color::Color, geometry::IRect};
@@ -17,6 +20,55 @@ impl Image {
             height,
             has_transparency: false,
         }
+    }
+
+    pub fn load(filename: impl AsRef<Path>) -> anyhow::Result<Image> {
+        let mut file = fs::File::open(filename)?;
+        let mut buffer8 = [0u8; 1];
+        let mut buffer16 = [0u8; 2];
+
+        // format
+        file.read_exact(&mut buffer8)?;
+        if buffer8[0] != 0 {
+            bail!("Incorrect image file format");
+        }
+
+        // size
+        file.read_exact(&mut buffer16)?;
+        let width = u16::from_le_bytes(buffer16) as u32;
+        file.read_exact(&mut buffer16)?;
+        let height = u16::from_le_bytes(buffer16) as u32;
+
+        let mut has_transparency = false;
+
+        let data_size = (width * height) as usize;
+        println!("{}", data_size);
+        let mut data = Vec::with_capacity(data_size);
+        while data.len() < data_size {
+            //println!("len {}/{}", data.len(), data_size);
+            file.read_exact(&mut buffer8)?;
+            let b1 = buffer8[0] as u16;
+            if b1 >> 7 == 1 {
+                let count = (b1 & 0b1111111) + 1;
+                for _ in 0..count {
+                    data.push(Color::TRANSPARENT);
+                }
+                has_transparency = true;
+            } else {
+                file.read_exact(&mut buffer8)?;
+                let b2 = buffer8[0] as u16;
+                data.push(Color(b1 << 8 | b2));
+            }
+        }
+
+        println!("len:{} first:{}", data.len(), data[0].0);
+
+        Ok(Image {
+            data,
+            width,
+            height,
+            has_transparency,
+        })
     }
 
     #[inline]
@@ -62,12 +114,23 @@ impl Image {
         self.height = height;
     }
 
-    pub fn get_bounds(&self) -> IRect {
+    pub fn bounds(&self) -> IRect {
         return IRect {
             x: 0,
             y: 0,
             width: self.width as i32,
             height: self.height as i32,
         };
+    }
+}
+
+impl Default for Image {
+    fn default() -> Self {
+        Self {
+            data: vec![],
+            width: 0,
+            height: 0,
+            has_transparency: false,
+        }
     }
 }

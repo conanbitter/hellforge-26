@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use crate::pixanv::{Color, Image};
+
 mod pixanv;
 
 struct TestApp {
@@ -7,11 +9,22 @@ struct TestApp {
     y: i32,
     dx: i32,
     dy: i32,
+    test_image: pixanv::Image,
 }
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, ctx: &mut pixanv::AppContext) {
         ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
+        self.test_image = Image::load("assets/test2.pim").unwrap();
+        println!("w:{} h:{}", self.test_image.width(), self.test_image.height());
+        for y in 0..self.test_image.height() as i32 {
+            for x in 0..self.test_image.width() as i32 {
+                let c = self.test_image.get_pixel(x, y);
+                if !c.is_transparent() {
+                    ctx.frame().put_pixel(x + 10, y + 10, c);
+                }
+            }
+        }
     }
 
     fn update(&mut self, _dt: f32, ctx: &mut pixanv::AppContext) {
@@ -28,13 +41,15 @@ impl pixanv::Application for TestApp {
     }
 
     fn draw(&mut self, ctx: &mut pixanv::AppContext) {
-        ctx.frame().put_pixel(self.x, self.y, pixanv::Color::WHITE);
+        //ctx.frame().put_pixel(self.x, self.y, pixanv::Color::WHITE);
     }
 }
 
 fn main() {
     let config = pixanv::AppConfig {
-        initial_scale: 3,
+        width: 640,
+        height: 360,
+        initial_scale: 2,
         title: String::from("Test App"),
         ..Default::default()
     };
@@ -44,6 +59,7 @@ fn main() {
         y: 0,
         dx: 1,
         dy: 1,
+        test_image: Default::default(),
     };
 
     pixanv::AppWindow::run(config, app);

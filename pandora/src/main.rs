@@ -1,10 +1,15 @@
-use image::ImageReader;
+use image::{ImageReader, RgbaImage};
 use lz4_flex::compress_prepend_size;
 
 use crate::color::{Color16, Color32};
 use std::{fs, io::Write, path::Path};
 
 mod color;
+
+#[repr(u8)]
+enum FormatId {
+    ImageV1,
+}
 
 #[derive(bitcode::Encode)]
 struct PandoraImage {
@@ -66,8 +71,8 @@ fn save(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()> 
     }
 
     // Header
-    file.write_all(&image.width.to_le_bytes())?;
-    file.write_all(&image.height.to_le_bytes())?;
+    file.write_all(&(image.width as u16).to_le_bytes())?;
+    file.write_all(&(image.height as u16).to_le_bytes())?;
 
     // Data
     for entry in data {
@@ -92,33 +97,37 @@ fn save2(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()>
             if accum < MAX_TRANSP_COUNT8 {
                 accum += 1;
             } else {
-                data.push(accum - 1);
+                data.push((accum - 1) | 1 << 7);
                 accum = 1;
             }
         } else {
             if accum > 0 {
-                data.push(accum - 1);
+                data.push((accum - 1) | 1 << 7);
                 accum = 0;
             }
             let bytes = pixel.0.to_le_bytes();
-            data.push(bytes[0]);
             data.push(bytes[1]);
+            data.push(bytes[0]);
         }
     }
     if accum > 0 {
-        data.push(accum - 1);
+        data.push((accum - 1) | 1 << 7);
     }
 
     // Header
-    file.write_all(&image.width.to_le_bytes())?;
-    file.write_all(&image.height.to_le_bytes())?;
+    file.write_all(&[FormatId::ImageV1 as u8])?;
+    file.write_all(&(image.width as u16).to_le_bytes())?;
+    file.write_all(&(image.height as u16).to_le_bytes())?;
 
-    let compressed: Vec<u8> = compress_prepend_size(&data);
+    //let compressed: Vec<u8> = compress_prepend_size(&data);
 
     // Data
-    for entry in compressed {
-        file.write_all(&[entry])?;
-    }
+    //for entry in compressed {
+    //    file.write_all(&[entry])?;
+    //}
+    file.write_all(&data)?;
+    println!("size {} first:{}", data.len(), image.data[0].0);
+    //file.write_all(&compressed)?;
 
     file.flush()?;
 
@@ -132,9 +141,24 @@ fn encode(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()
     Ok(())
 }
 
+fn debug_save(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()> {
+    let mut img = RgbaImage::new(image.width, image.height);
+    for (x, y, color) in img.enumerate_pixels_mut() {
+        let src_color = Color32::from(image.data[(x + y * image.width) as usize]);
+        color[0] = src_color.r as u8;
+        color[1] = src_color.g as u8;
+        color[2] = src_color.b as u8;
+        color[3] = src_color.a as u8;
+    }
+    img.save(filename)?;
+    Ok(())
+}
+
 fn main() -> anyhow::Result<()> {
-    let im = load("assets/transparent.png")?;
-    save2("assets/transparent.pim8z", &im)?;
+    let mut im = load("assets/image.png")?;
+    //im.data[0] = Color16(0x7FFF);
+    save2("assets/test1.pim", &im)?;
+    debug_save("assets/test1_debug.png", &im)?;
     //encode("assets/transparent.zbit", &im)?;
     Ok(())
 }

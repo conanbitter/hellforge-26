@@ -6,3 +6,4 @@ mod image;
 
 pub use appwindow::{AppConfig, AppContext, AppWindow, Application};
 pub use color::Color;
+pub use image::Image;

@@ -65,3 +65,17 @@ impl From<&image::Rgba<u8>> for Color32 {
         }
     }
 }
+
+impl From<Color16> for Color32 {
+    fn from(color: Color16) -> Self {
+        let r = ((color.0 >> 10) & 0b11111) as i32;
+        let g = ((color.0 >> 5) & 0b11111) as i32;
+        let b = (color.0 & 0b11111) as i32;
+        Color32 {
+            r: r * 255 / 31,
+            g: g * 255 / 31,
+            b: b * 255 / 31,
+            a: if (color.0 >> 15) == 0 { 255 } else { 0 },
+        }
+    }
+}
