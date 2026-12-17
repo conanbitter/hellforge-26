@@ -12,6 +12,7 @@ use super::{
     geometry::{IRect, adjust_frame},
     gfx::Graphics,
     image::Image,
+    input::InputButton,
 };
 
 enum UserEvent {
@@ -45,6 +46,8 @@ pub trait Application {
     fn load(&mut self, ctx: &mut AppContext) {}
     fn update(&mut self, dt: f32, ctx: &mut AppContext) {}
     fn draw(&mut self, ctx: &mut AppContext) {}
+    fn button_down(&mut self, btn: InputButton, ctx: &mut AppContext) {}
+    fn button_up(&mut self, btn: InputButton, ctx: &mut AppContext) {}
 }
 
 pub struct AppWindow<A: Application> {
@@ -190,6 +193,23 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
                 if let Err(err) = state.render() {
                     error_message(&err.to_string(), Some(&self.proxy));
                 };
+            }
+
+            WindowEvent::MouseInput { state, button, .. } => {
+                println!("button:{:?} {:?}", button, state);
+            }
+
+            WindowEvent::KeyboardInput { event, .. } => {
+                let winit::keyboard::PhysicalKey::Code(key_code) = event.physical_key else {
+                    return;
+                };
+                let Ok(button) = InputButton::try_from(key_code) else {
+                    return;
+                };
+                match event.state {
+                    winit::event::ElementState::Pressed => self.app.button_down(button, state),
+                    winit::event::ElementState::Released => self.app.button_up(button, state),
+                }
             }
 
             _ => (),

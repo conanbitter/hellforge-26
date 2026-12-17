@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use crate::pixanv::{Color, Image};
+use crate::pixanv::{Color, Image, InputButton};
 
 mod pixanv;
 
@@ -43,6 +43,14 @@ impl pixanv::Application for TestApp {
     fn draw(&mut self, ctx: &mut pixanv::AppContext) {
         //ctx.frame().put_pixel(self.x, self.y, pixanv::Color::WHITE);
     }
+
+    fn button_down(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {
+        println!("btn down {}", btn as usize);
+    }
+
+    fn button_up(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {
+        println!("btn up {}", btn as usize);
+    }
 }
 
 fn main() {
@@ -53,6 +61,8 @@ fn main() {
         title: String::from("Test App"),
         ..Default::default()
     };
+
+    println!("{}", InputButton::KbArrowLeft as usize);
 
     let app = TestApp {
         x: 0,
