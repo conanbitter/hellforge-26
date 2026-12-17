@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use smol_str::SmolStr;
+
 use crate::pixanv::{Color, Image, InputButton};
 
 mod pixanv;
@@ -45,11 +47,11 @@ impl pixanv::Application for TestApp {
     }
 
     fn button_down(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {
-        println!("btn down {}", btn as usize);
+        println!("btn down \"{}\"", SmolStr::from(btn));
     }
 
     fn button_up(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {
-        println!("btn up {}", btn as usize);
+        println!("btn up \"{}\"", SmolStr::from(btn));
     }
 }
 
