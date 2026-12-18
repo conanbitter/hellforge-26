@@ -100,6 +100,16 @@ impl Image {
         self.data[(x + y * self.width as i32) as usize]
     }
 
+    pub fn sample(&self, u: f32, v: f32) -> Color {
+        let tx = (u * self.width as f32).floor() as i32;
+        let ty = (v * self.height as f32).floor() as i32;
+
+        let x = tx.rem_euclid(self.width as i32);
+        let y = ty.rem_euclid(self.height as i32);
+
+        self.data[(x + y * self.width as i32) as usize]
+    }
+
     pub fn fill(&mut self, color: Color) {
         self.data.fill(color);
     }
