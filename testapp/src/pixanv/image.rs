@@ -132,12 +132,12 @@ impl Image {
     }
 
     pub fn bounds(&self) -> IRect {
-        return IRect {
+        IRect {
             x: 0,
             y: 0,
             width: self.width as i32,
             height: self.height as i32,
-        };
+        }
     }
 
     fn blit_fast(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect) {

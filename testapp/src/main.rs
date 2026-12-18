@@ -9,22 +9,12 @@ mod pixanv;
 struct TestApp {
     x: i32,
     y: i32,
-    dx: i32,
-    dy: i32,
     test_image: pixanv::Image,
 }
 
 impl pixanv::Application for TestApp {
-    fn load(&mut self, ctx: &mut pixanv::AppContext) {
+    fn load(&mut self, _ctx: &mut pixanv::AppContext) {
         self.test_image = Image::load("assets/test2.pim").unwrap();
-        /*for y in 0..self.test_image.height() as i32 {
-            for x in 0..self.test_image.width() as i32 {
-                let c = self.test_image.get_pixel(x, y);
-                if !c.is_transparent() {
-                    ctx.frame().put_pixel(x + 10, y + 10, c);
-                }
-            }
-        }*/
         self.x = 10;
         self.y = 10;
     }
@@ -42,16 +32,6 @@ impl pixanv::Application for TestApp {
         if ctx.is_button_down(InputButton::KbArrowUp) {
             self.y -= 1;
         }
-        /*self.x += self.dx;
-        if self.x < 0 || self.x >= ctx.frame().width() as i32 {
-            self.dx = -self.dx;
-            self.x += self.dx * 2;
-        }
-        self.y += self.dy;
-        if self.y < 0 || self.y >= ctx.frame().height() as i32 {
-            self.dy = -self.dy;
-            self.y += self.dy * 2;
-        }*/
     }
 
     fn draw(&mut self, ctx: &mut pixanv::AppContext) {
@@ -81,8 +61,6 @@ fn main() {
     let app = TestApp {
         x: 0,
         y: 0,
-        dx: 1,
-        dy: 1,
         test_image: Default::default(),
     };
 

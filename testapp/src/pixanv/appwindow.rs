@@ -44,11 +44,11 @@ enum AppState {
 }
 
 pub trait Application {
-    fn load(&mut self, ctx: &mut AppContext) {}
-    fn update(&mut self, dt: f32, ctx: &mut AppContext) {}
-    fn draw(&mut self, ctx: &mut AppContext) {}
-    fn button_down(&mut self, btn: InputButton, ctx: &mut AppContext) {}
-    fn button_up(&mut self, btn: InputButton, ctx: &mut AppContext) {}
+    fn load(&mut self, _ctx: &mut AppContext) {}
+    fn update(&mut self, _dt: f32, _ctx: &mut AppContext) {}
+    fn draw(&mut self, _ctx: &mut AppContext) {}
+    fn button_down(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
+    fn button_up(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
 }
 
 pub struct AppWindow<A: Application> {
