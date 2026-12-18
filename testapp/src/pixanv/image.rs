@@ -5,6 +5,7 @@ use zerocopy::IntoBytes;
 
 use super::{color::Color, geometry::IRect};
 
+#[derive(Default)]
 pub struct Image {
     data: Vec<Color>,
     width: u32,
@@ -42,10 +43,8 @@ impl Image {
         let mut has_transparency = false;
 
         let data_size = (width * height) as usize;
-        println!("{}", data_size);
         let mut data = Vec::with_capacity(data_size);
         while data.len() < data_size {
-            //println!("len {}/{}", data.len(), data_size);
             file.read_exact(&mut buffer8)?;
             let b1 = buffer8[0] as u16;
             if b1 >> 7 == 1 {
@@ -60,8 +59,6 @@ impl Image {
                 data.push(Color(b1 << 8 | b2));
             }
         }
-
-        println!("len:{} first:{}", data.len(), data[0].0);
 
         Ok(Image {
             data,
@@ -132,15 +129,27 @@ impl Image {
             height: self.height as i32,
         };
     }
-}
 
-impl Default for Image {
-    fn default() -> Self {
-        Self {
-            data: vec![],
-            width: 0,
-            height: 0,
-            has_transparency: false,
+    fn blit_fast(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect) {
+        let width = src_rect.width as usize;
+        for y in 0..src_rect.height {
+            let dst_pos = (dst_rect.x + (dst_rect.y + y) * self.width as i32) as usize;
+            let src_pos = (src_rect.x + (src_rect.y + y) * src.width as i32) as usize;
+
+            self.data[dst_pos..dst_pos + width].copy_from_slice(&src.data[src_pos..src_pos + width]);
         }
+    }
+
+    pub fn blit(&mut self, src: &Self, x: i32, y: i32, fragment: Option<IRect>) {
+        let src_rect = if let Some(fragment) = fragment {
+            IRect::intersect(fragment, src.bounds())
+        } else {
+            src.bounds()
+        };
+
+        let dst_rect = IRect::intersect(src_rect.move_to(x, y), self.bounds());
+        let src_rect = dst_rect.move_to(src_rect.x + dst_rect.x - x, src_rect.y + dst_rect.y - y);
+
+        self.blit_fast(src, src_rect, dst_rect);
     }
 }
