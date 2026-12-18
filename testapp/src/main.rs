@@ -2,7 +2,7 @@
 
 use smol_str::SmolStr;
 
-use crate::pixanv::{Color, Image, InputButton};
+use crate::pixanv::{Image, InputButton};
 
 mod pixanv;
 
@@ -16,8 +16,7 @@ struct TestApp {
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, ctx: &mut pixanv::AppContext) {
-        ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
-        self.test_image = Image::load("assets/test1.pim").unwrap();
+        self.test_image = Image::load("assets/test2.pim").unwrap();
         /*for y in 0..self.test_image.height() as i32 {
             for x in 0..self.test_image.width() as i32 {
                 let c = self.test_image.get_pixel(x, y);
@@ -26,11 +25,24 @@ impl pixanv::Application for TestApp {
                 }
             }
         }*/
-        ctx.frame().blit(&self.test_image, 10, 10, None);
+        self.x = 10;
+        self.y = 10;
     }
 
     fn update(&mut self, _dt: f32, ctx: &mut pixanv::AppContext) {
-        self.x += self.dx;
+        if ctx.is_button_down(InputButton::KbArrowRight) {
+            self.x += 1;
+        }
+        if ctx.is_button_down(InputButton::KbArrowLeft) {
+            self.x -= 1;
+        }
+        if ctx.is_button_down(InputButton::KbArrowDown) {
+            self.y += 1;
+        }
+        if ctx.is_button_down(InputButton::KbArrowUp) {
+            self.y -= 1;
+        }
+        /*self.x += self.dx;
         if self.x < 0 || self.x >= ctx.frame().width() as i32 {
             self.dx = -self.dx;
             self.x += self.dx * 2;
@@ -39,18 +51,20 @@ impl pixanv::Application for TestApp {
         if self.y < 0 || self.y >= ctx.frame().height() as i32 {
             self.dy = -self.dy;
             self.y += self.dy * 2;
-        }
+        }*/
     }
 
     fn draw(&mut self, ctx: &mut pixanv::AppContext) {
         //ctx.frame().put_pixel(self.x, self.y, pixanv::Color::WHITE);
+        ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
+        ctx.frame().blit(&self.test_image, self.x, self.y, None);
     }
 
-    fn button_down(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {
+    fn button_down(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {
         println!("btn down \"{}\"", SmolStr::from(btn));
     }
 
-    fn button_up(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {
+    fn button_up(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {
         println!("btn up \"{}\"", SmolStr::from(btn));
     }
 }

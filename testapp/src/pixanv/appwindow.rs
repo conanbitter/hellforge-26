@@ -34,6 +34,7 @@ pub struct AppContext {
     frame: Image,
     integer_scaling: bool,
     viewport: IRect,
+    buttons: Vec<bool>,
 }
 
 enum AppState {
@@ -99,6 +100,19 @@ impl AppContext {
     #[inline]
     pub fn frame(&mut self) -> &mut Image {
         &mut self.frame
+    }
+
+    fn button_down(&mut self, btn: InputButton) {
+        self.buttons[btn as usize] = true;
+    }
+
+    fn button_up(&mut self, btn: InputButton) {
+        self.buttons[btn as usize] = false;
+    }
+
+    #[inline]
+    pub fn is_button_down(&self, btn: InputButton) -> bool {
+        self.buttons[btn as usize]
     }
 }
 
@@ -200,6 +214,9 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
+                if event.repeat {
+                    return;
+                }
                 let winit::keyboard::PhysicalKey::Code(key_code) = event.physical_key else {
                     return;
                 };
@@ -207,8 +224,14 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
                     return;
                 };
                 match event.state {
-                    winit::event::ElementState::Pressed => self.app.button_down(button, state),
-                    winit::event::ElementState::Released => self.app.button_up(button, state),
+                    winit::event::ElementState::Pressed => {
+                        self.app.button_down(button, state);
+                        state.button_down(button);
+                    }
+                    winit::event::ElementState::Released => {
+                        self.app.button_up(button, state);
+                        state.button_up(button);
+                    }
                 }
             }
 
@@ -286,5 +309,6 @@ fn new_window(event_loop: &ActiveEventLoop, config: &AppConfig) -> anyhow::Resul
             width: window_width,
             height: window_height,
         },
+        buttons: vec![false; InputButton::BUTTON_COUNT],
     })
 }

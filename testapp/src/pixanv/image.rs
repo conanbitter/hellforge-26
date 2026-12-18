@@ -90,10 +90,20 @@ impl Image {
         self.data[(x + y * self.width as i32) as usize] = color;
     }
 
+    #[inline]
+    pub fn put_pixel_unchecked(&mut self, x: i32, y: i32, color: Color) {
+        self.data[(x + y * self.width as i32) as usize] = color;
+    }
+
     pub fn get_pixel(&self, x: i32, y: i32) -> Color {
         let x = x.rem_euclid(self.width as i32);
         let y = y.rem_euclid(self.height as i32);
 
+        self.data[(x + y * self.width as i32) as usize]
+    }
+
+    #[inline]
+    fn get_pixel_unchecked(&self, x: i32, y: i32) -> Color {
         self.data[(x + y * self.width as i32) as usize]
     }
 
@@ -140,6 +150,19 @@ impl Image {
         }
     }
 
+    fn blit_pixel(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect) {
+        for y in 0..src_rect.height {
+            let src_y = src_rect.y + y;
+            let dst_y = dst_rect.y + y;
+            for x in 0..src_rect.width {
+                let c = src.get_pixel_unchecked(src_rect.x + x, src_y);
+                if !c.is_transparent() {
+                    self.put_pixel_unchecked(dst_rect.x + x, dst_y, c);
+                }
+            }
+        }
+    }
+
     pub fn blit(&mut self, src: &Self, x: i32, y: i32, fragment: Option<IRect>) {
         let src_rect = if let Some(fragment) = fragment {
             IRect::intersect(fragment, src.bounds())
@@ -148,8 +171,15 @@ impl Image {
         };
 
         let dst_rect = IRect::intersect(src_rect.move_to(x, y), self.bounds());
+        if dst_rect.width <= 0 || dst_rect.height <= 0 {
+            return;
+        }
         let src_rect = dst_rect.move_to(src_rect.x + dst_rect.x - x, src_rect.y + dst_rect.y - y);
 
-        self.blit_fast(src, src_rect, dst_rect);
+        if src.has_transparency {
+            self.blit_pixel(src, src_rect, dst_rect);
+        } else {
+            self.blit_fast(src, src_rect, dst_rect);
+        }
     }
 }
