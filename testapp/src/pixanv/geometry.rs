@@ -1,5 +1,7 @@
 use std::cmp::{max, min};
 
+use super::image::BlitOptions;
+
 #[derive(Clone, Copy, Default, Debug)]
 pub struct IRect {
     pub x: i32,
@@ -143,14 +145,14 @@ pub fn adjust_frame(
     }
 }
 
-pub fn transfer_changes(dst: &mut IRect, src_old: &IRect, src_new: &IRect, flip_x: bool, flip_y: bool) {
-    if flip_x {
+pub fn transfer_changes(dst: &mut IRect, src_old: &IRect, src_new: &IRect, options: &BlitOptions) {
+    if options.flip_x {
         dst.x += (src_old.width + src_old.x) - (src_new.width + src_new.x);
     } else {
         dst.x += src_new.x - src_old.x;
     }
 
-    if flip_y {
+    if options.flip_y {
         dst.y += (src_old.height + src_old.y) - (src_new.height + src_new.y);
     } else {
         dst.y += src_new.y - src_old.y;
@@ -158,4 +160,28 @@ pub fn transfer_changes(dst: &mut IRect, src_old: &IRect, src_new: &IRect, flip_
 
     dst.width += src_new.width - src_old.width;
     dst.height += src_new.height - src_old.height;
+}
+
+pub fn transfer_changes_scaled(
+    dst: &mut IRect,
+    src_old: &IRect,
+    src_new: &IRect,
+    options: &BlitOptions,
+    orig_dst: &IRect,
+    orig_src: &IRect,
+) {
+    if options.flip_x {
+        dst.x += ((src_old.width + src_old.x) - (src_new.width + src_new.x)) * orig_dst.width / orig_src.width;
+    } else {
+        dst.x += (src_new.x - src_old.x) * orig_dst.width / orig_src.width;
+    }
+
+    if options.flip_y {
+        dst.y += ((src_old.height + src_old.y) - (src_new.height + src_new.y)) * orig_dst.height / orig_src.height;
+    } else {
+        dst.y += (src_new.y - src_old.y) * orig_dst.height / orig_src.height;
+    }
+
+    dst.width += (src_new.width - src_old.width) * orig_dst.width / orig_src.width;
+    dst.height += (src_new.height - src_old.height) * orig_dst.height / orig_src.height;
 }

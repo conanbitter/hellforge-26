@@ -14,7 +14,7 @@ struct TestApp {
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, _ctx: &mut pixanv::AppContext) {
-        self.test_image = Image::load("assets/test1.pim").unwrap();
+        self.test_image = Image::load("assets/calib.pim").unwrap();
         self.dst_rect.x = 10;
         self.dst_rect.y = 10;
         self.dst_rect.width = self.test_image.width() as i32;
@@ -81,19 +81,19 @@ impl pixanv::Application for TestApp {
         ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
         let opt = BlitOptions {
             //tint: pixanv::Color::from_rgba(100, 150, 200, 255),
-            flip_y: true,
+            //flip_y: true,
             //flip_x: true,
             ..Default::default()
         };
-        //ctx.frame()
-        //    .blit_scaled(&self.test_image, self.dst_rect, None, Some(opt));
-        ctx.frame().blit(
+        ctx.frame()
+            .blit_scaled(&self.test_image, self.dst_rect, Some(self.src_rect), Some(opt));
+        /*ctx.frame().blit(
             &self.test_image,
             self.dst_rect.x,
             self.dst_rect.y,
             Some(self.src_rect),
             Some(opt),
-        );
+        );*/
     }
 
     fn button_down(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {

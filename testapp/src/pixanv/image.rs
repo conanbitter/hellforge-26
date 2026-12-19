@@ -4,6 +4,8 @@ use anyhow::bail;
 use either::Either;
 use zerocopy::IntoBytes;
 
+use crate::pixanv::geometry::transfer_changes_scaled;
+
 use super::{
     color::Color,
     geometry::{IRect, transfer_changes},
@@ -213,14 +215,14 @@ impl Image {
         if src_rect.width <= 0 || src_rect.height <= 0 {
             return;
         }
-        transfer_changes(&mut dst_rect, &src_uncropped, &src_rect, options.flip_x, options.flip_y);
+        transfer_changes(&mut dst_rect, &src_uncropped, &src_rect, &options);
 
         let dst_uncropped = dst_rect;
         dst_rect = IRect::intersect(dst_rect, self.bounds());
         if dst_rect.width <= 0 || dst_rect.height <= 0 {
             return;
         }
-        transfer_changes(&mut src_rect, &dst_uncropped, &dst_rect, options.flip_x, options.flip_y);
+        transfer_changes(&mut src_rect, &dst_uncropped, &dst_rect, &options);
 
         if src.has_transparency || options.tint != Color::WHITE || options.flip_x {
             self.blit_pixel(src, src_rect, dst_rect, options);
@@ -230,18 +232,33 @@ impl Image {
     }
 
     pub fn blit_scaled(&mut self, src: &Self, dst_rect: IRect, fragment: Option<IRect>, options: Option<BlitOptions>) {
-        let src_rect = if let Some(fragment) = fragment {
-            IRect::intersect(fragment, src.bounds())
-        } else {
-            src.bounds()
-        };
+        let mut src_rect = fragment.unwrap_or(src.bounds());
+        let src_orig = src_rect;
+        let dst_orig = dst_rect;
+        let mut dst_rect = dst_rect;
+
+        let options = options.unwrap_or_default();
+
+        let src_uncropped = src_rect;
+        src_rect = IRect::intersect(src_rect, src.bounds());
+        if src_rect.width <= 0 || src_rect.height <= 0 {
+            return;
+        }
+        transfer_changes_scaled(&mut dst_rect, &src_uncropped, &src_rect, &options, &dst_orig, &src_orig);
+
+        let dst_uncropped = dst_rect;
+        dst_rect = IRect::intersect(dst_rect, self.bounds());
+        if dst_rect.width <= 0 || dst_rect.height <= 0 {
+            return;
+        }
+        transfer_changes_scaled(&mut src_rect, &dst_uncropped, &dst_rect, &options, &src_orig, &dst_orig);
 
         let src_x_iter = scaled_iter(src_rect.width, dst_rect.width);
         let src_y_iter = scaled_iter(src_rect.height, dst_rect.height);
 
         for (dst_y, src_y) in (dst_rect.y..dst_rect.y + dst_rect.height).zip(src_y_iter) {
             for (dst_x, src_x) in (dst_rect.x..dst_rect.x + dst_rect.width).zip(src_x_iter.clone()) {
-                let c = src.get_pixel_unchecked(src_x, src_y);
+                let c = src.get_pixel_unchecked(src_rect.x + src_x, src_rect.y + src_y);
                 if !c.is_transparent() {
                     self.put_pixel_unchecked(dst_x, dst_y, c);
                 }
