@@ -4,7 +4,10 @@ use anyhow::bail;
 use either::Either;
 use zerocopy::IntoBytes;
 
-use super::{color::Color, geometry::IRect};
+use super::{
+    color::Color,
+    geometry::{IRect, transfer_changes},
+};
 
 #[derive(Default)]
 pub struct Image {
@@ -203,40 +206,21 @@ impl Image {
             height: src_rect.height,
         };
 
+        let options = options.unwrap_or_default();
+
         let src_uncropped = src_rect;
         src_rect = IRect::intersect(src_rect, src.bounds());
         if src_rect.width <= 0 || src_rect.height <= 0 {
             return;
         }
-        dst_rect += src_rect - src_uncropped;
-        dst_rect.y += src_rect.width - src_uncropped.width;
-        dst_rect.height += src_rect.y - src_uncropped.y;
+        transfer_changes(&mut dst_rect, &src_uncropped, &src_rect, options.flip_x, options.flip_y);
 
         let dst_uncropped = dst_rect;
         dst_rect = IRect::intersect(dst_rect, self.bounds());
         if dst_rect.width <= 0 || dst_rect.height <= 0 {
             return;
         }
-        src_rect += dst_rect - dst_uncropped;
-
-        let options = options.unwrap_or_default();
-        /*
-        let dst_rect = IRect::intersect(src_rect.move_to(x, y), self.bounds());
-        if dst_rect.width <= 0 || dst_rect.height <= 0 {
-            return;
-        }
-        let src_rect = dst_rect.move_to(
-            if options.flip_x {
-                src_rect.x + src_rect.width - dst_rect.width - dst_rect.x + x
-            } else {
-                src_rect.x + dst_rect.x - x
-            },
-            if options.flip_y {
-                src_rect.y + src_rect.height - dst_rect.height - dst_rect.y + y
-            } else {
-                src_rect.y + dst_rect.y - y
-            },
-        );*/
+        transfer_changes(&mut src_rect, &dst_uncropped, &dst_rect, options.flip_x, options.flip_y);
 
         if src.has_transparency || options.tint != Color::WHITE || options.flip_x {
             self.blit_pixel(src, src_rect, dst_rect, options);

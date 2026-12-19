@@ -1,7 +1,4 @@
-use std::{
-    cmp::{max, min},
-    ops::{Add, AddAssign, Sub},
-};
+use std::cmp::{max, min};
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct IRect {
@@ -43,41 +40,6 @@ impl IRect {
             y: top,
             width,
             height,
-        }
-    }
-}
-
-impl Add for IRect {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self::Output {
-        IRect {
-            x: self.x + rhs.x,
-            y: self.y + rhs.y,
-            width: self.width + rhs.width,
-            height: self.height + rhs.height,
-        }
-    }
-}
-
-impl AddAssign for IRect {
-    fn add_assign(&mut self, rhs: Self) {
-        self.x += rhs.x;
-        self.y += rhs.y;
-        self.width += rhs.width;
-        self.height += rhs.height;
-    }
-}
-
-impl Sub for IRect {
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self::Output {
-        IRect {
-            x: self.x - rhs.x,
-            y: self.y - rhs.y,
-            width: self.width - rhs.width,
-            height: self.height - rhs.height,
         }
     }
 }
@@ -179,4 +141,21 @@ pub fn adjust_frame(
             (viewport, frame)
         }
     }
+}
+
+pub fn transfer_changes(dst: &mut IRect, src_old: &IRect, src_new: &IRect, flip_x: bool, flip_y: bool) {
+    if flip_x {
+        dst.x += (src_old.width + src_old.x) - (src_new.width + src_new.x);
+    } else {
+        dst.x += src_new.x - src_old.x;
+    }
+
+    if flip_y {
+        dst.y += (src_old.height + src_old.y) - (src_new.height + src_new.y);
+    } else {
+        dst.y += src_new.y - src_old.y;
+    }
+
+    dst.width += src_new.width - src_old.width;
+    dst.height += src_new.height - src_old.height;
 }
