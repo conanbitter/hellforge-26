@@ -1,8 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use rfd::MessageDialogResult::No;
 use smol_str::SmolStr;
 
-use crate::pixanv::{Image, InputButton};
+use crate::pixanv::{BlitOptions, Image, InputButton};
 
 mod pixanv;
 
@@ -14,7 +15,7 @@ struct TestApp {
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, _ctx: &mut pixanv::AppContext) {
-        self.test_image = Image::load("assets/test2.pim").unwrap();
+        self.test_image = Image::load("assets/test1.pim").unwrap();
         self.x = 10;
         self.y = 10;
     }
@@ -37,7 +38,12 @@ impl pixanv::Application for TestApp {
     fn draw(&mut self, ctx: &mut pixanv::AppContext) {
         //ctx.frame().put_pixel(self.x, self.y, pixanv::Color::WHITE);
         ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
-        ctx.frame().blit(&self.test_image, self.x, self.y, None);
+        let opt = BlitOptions {
+            flip_x: true,
+            flip_y: true,
+            ..Default::default()
+        };
+        ctx.frame().blit(&self.test_image, self.x, self.y, None, Some(opt));
     }
 
     fn button_down(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {

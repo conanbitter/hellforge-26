@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1.0.105"
+either = "1.19.0"
 futures = "0.3.34"
 glow = "0.18.0"
 glutin = "0.32.3"

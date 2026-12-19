@@ -1,6 +1,7 @@
 use std::{fs, io::Read, path::Path};
 
 use anyhow::bail;
+use either::Either;
 use zerocopy::IntoBytes;
 
 use super::{color::Color, geometry::IRect};
@@ -140,46 +141,91 @@ impl Image {
         }
     }
 
-    fn blit_fast(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect) {
+    fn blit_fast(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect, flip_y: bool) {
         let width = src_rect.width as usize;
-        for y in 0..src_rect.height {
-            let dst_pos = (dst_rect.x + (dst_rect.y + y) * self.width as i32) as usize;
-            let src_pos = (src_rect.x + (src_rect.y + y) * src.width as i32) as usize;
+
+        let src_iterator = if flip_y {
+            Either::Right((src_rect.y..src_rect.y + src_rect.height).rev())
+        } else {
+            Either::Left(src_rect.y..src_rect.y + src_rect.height)
+        };
+
+        for (dst_y, src_y) in (dst_rect.y..dst_rect.y + src_rect.height).zip(src_iterator) {
+            let dst_pos = (dst_rect.x + dst_y * self.width as i32) as usize;
+            let src_pos = (src_rect.x + src_y * src.width as i32) as usize;
 
             self.data[dst_pos..dst_pos + width].copy_from_slice(&src.data[src_pos..src_pos + width]);
         }
     }
 
-    fn blit_pixel(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect) {
-        for y in 0..src_rect.height {
-            let src_y = src_rect.y + y;
-            let dst_y = dst_rect.y + y;
-            for x in 0..src_rect.width {
-                let c = src.get_pixel_unchecked(src_rect.x + x, src_y);
+    fn blit_pixel(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect, options: BlitOptions) {
+        let src_y_iter = if options.flip_y {
+            Either::Right((src_rect.y..src_rect.y + src_rect.height).rev())
+        } else {
+            Either::Left(src_rect.y..src_rect.y + src_rect.height)
+        };
+        let src_x_iter = if options.flip_x {
+            Either::Right((src_rect.x..src_rect.x + src_rect.width).rev())
+        } else {
+            Either::Left(src_rect.x..src_rect.x + src_rect.width)
+        };
+
+        for (dst_y, src_y) in (dst_rect.y..dst_rect.y + src_rect.height).zip(src_y_iter) {
+            for (dst_x, src_x) in (dst_rect.x..dst_rect.x + src_rect.width).zip(src_x_iter.clone()) {
+                let c = src.get_pixel_unchecked(src_x, src_y);
                 if !c.is_transparent() {
-                    self.put_pixel_unchecked(dst_rect.x + x, dst_y, c);
+                    self.put_pixel_unchecked(dst_x, dst_y, c);
                 }
             }
         }
     }
 
-    pub fn blit(&mut self, src: &Self, x: i32, y: i32, fragment: Option<IRect>) {
+    pub fn blit(&mut self, src: &Self, x: i32, y: i32, fragment: Option<IRect>, options: Option<BlitOptions>) {
         let src_rect = if let Some(fragment) = fragment {
             IRect::intersect(fragment, src.bounds())
         } else {
             src.bounds()
         };
 
+        let options = options.unwrap_or_default();
+
         let dst_rect = IRect::intersect(src_rect.move_to(x, y), self.bounds());
         if dst_rect.width <= 0 || dst_rect.height <= 0 {
             return;
         }
-        let src_rect = dst_rect.move_to(src_rect.x + dst_rect.x - x, src_rect.y + dst_rect.y - y);
+        let src_rect = dst_rect.move_to(
+            if options.flip_x {
+                src_rect.x + src_rect.width - dst_rect.width - dst_rect.x + x
+            } else {
+                src_rect.x + dst_rect.x - x
+            },
+            if options.flip_y {
+                src_rect.y + src_rect.height - dst_rect.height - dst_rect.y + y
+            } else {
+                src_rect.y + dst_rect.y - y
+            },
+        );
 
-        if src.has_transparency {
-            self.blit_pixel(src, src_rect, dst_rect);
+        if src.has_transparency || options.tint != Color::WHITE || options.flip_x {
+            self.blit_pixel(src, src_rect, dst_rect, options);
         } else {
-            self.blit_fast(src, src_rect, dst_rect);
+            self.blit_fast(src, src_rect, dst_rect, options.flip_y);
+        }
+    }
+}
+
+pub struct BlitOptions {
+    pub tint: Color,
+    pub flip_x: bool,
+    pub flip_y: bool,
+}
+
+impl Default for BlitOptions {
+    fn default() -> Self {
+        Self {
+            tint: Color::WHITE,
+            flip_x: false,
+            flip_y: false,
         }
     }
 }
