@@ -155,10 +155,10 @@ fn debug_save(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Resul
 }
 
 fn main() -> anyhow::Result<()> {
-    let mut im = load("assets/image.png")?;
+    let mut im = load("assets/calib.png")?;
     //im.data[0] = Color16(0x7FFF);
-    save2("assets/test1.pim", &im)?;
-    debug_save("assets/test1_debug.png", &im)?;
+    save2("assets/calib.pim", &im)?;
+    //debug_save("assets/test1_debug.png", &im)?;
     //encode("assets/transparent.zbit", &im)?;
     Ok(())
 }

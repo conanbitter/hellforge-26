@@ -3,35 +3,36 @@
 use rfd::MessageDialogResult::No;
 use smol_str::SmolStr;
 
-use crate::pixanv::{BlitOptions, Image, InputButton};
+use crate::pixanv::{BlitOptions, IRect, Image, InputButton};
 
 mod pixanv;
 
 struct TestApp {
-    x: i32,
-    y: i32,
+    rect: IRect,
     test_image: pixanv::Image,
 }
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, _ctx: &mut pixanv::AppContext) {
-        self.test_image = Image::load("assets/test1.pim").unwrap();
-        self.x = 10;
-        self.y = 10;
+        self.test_image = Image::load("assets/calib.pim").unwrap();
+        self.rect.x = 10;
+        self.rect.y = 10;
+        self.rect.width = self.test_image.width() as i32;
+        self.rect.height = self.test_image.height() as i32;
     }
 
     fn update(&mut self, _dt: f32, ctx: &mut pixanv::AppContext) {
         if ctx.is_button_down(InputButton::KbArrowRight) {
-            self.x += 1;
+            self.rect.width += 1;
         }
         if ctx.is_button_down(InputButton::KbArrowLeft) {
-            self.x -= 1;
+            self.rect.width -= 1;
         }
         if ctx.is_button_down(InputButton::KbArrowDown) {
-            self.y += 1;
+            self.rect.height += 1;
         }
         if ctx.is_button_down(InputButton::KbArrowUp) {
-            self.y -= 1;
+            self.rect.height -= 1;
         }
     }
 
@@ -39,11 +40,10 @@ impl pixanv::Application for TestApp {
         //ctx.frame().put_pixel(self.x, self.y, pixanv::Color::WHITE);
         ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
         let opt = BlitOptions {
-            flip_x: true,
-            flip_y: true,
+            //tint: pixanv::Color::from_rgba(100, 150, 200, 255),
             ..Default::default()
         };
-        ctx.frame().blit(&self.test_image, self.x, self.y, None, Some(opt));
+        ctx.frame().blit_scaled(&self.test_image, self.rect, None, Some(opt));
     }
 
     fn button_down(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {
@@ -65,8 +65,7 @@ fn main() {
     };
 
     let app = TestApp {
-        x: 0,
-        y: 0,
+        rect: Default::default(),
         test_image: Default::default(),
     };
 

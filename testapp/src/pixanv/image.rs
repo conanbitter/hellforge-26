@@ -170,11 +170,25 @@ impl Image {
             Either::Left(src_rect.x..src_rect.x + src_rect.width)
         };
 
-        for (dst_y, src_y) in (dst_rect.y..dst_rect.y + src_rect.height).zip(src_y_iter) {
-            for (dst_x, src_x) in (dst_rect.x..dst_rect.x + src_rect.width).zip(src_x_iter.clone()) {
-                let c = src.get_pixel_unchecked(src_x, src_y);
-                if !c.is_transparent() {
-                    self.put_pixel_unchecked(dst_x, dst_y, c);
+        if options.tint == Color::WHITE {
+            for (dst_y, src_y) in (dst_rect.y..dst_rect.y + src_rect.height).zip(src_y_iter) {
+                for (dst_x, src_x) in (dst_rect.x..dst_rect.x + src_rect.width).zip(src_x_iter.clone()) {
+                    let c = src.get_pixel_unchecked(src_x, src_y);
+                    if !c.is_transparent() {
+                        self.put_pixel_unchecked(dst_x, dst_y, c);
+                    }
+                }
+            }
+        } else {
+            let (tr, tg, tb) = options.tint.decompose();
+            for (dst_y, src_y) in (dst_rect.y..dst_rect.y + src_rect.height).zip(src_y_iter) {
+                for (dst_x, src_x) in (dst_rect.x..dst_rect.x + src_rect.width).zip(src_x_iter.clone()) {
+                    let c = src.get_pixel_unchecked(src_x, src_y);
+                    if !c.is_transparent() {
+                        let (r, g, b) = c.decompose();
+                        let c = Color::compose(r * tr / 31, g * tg / 31, b * tb / 31);
+                        self.put_pixel_unchecked(dst_x, dst_y, c);
+                    }
                 }
             }
         }
@@ -212,6 +226,26 @@ impl Image {
             self.blit_fast(src, src_rect, dst_rect, options.flip_y);
         }
     }
+
+    pub fn blit_scaled(&mut self, src: &Self, dst_rect: IRect, fragment: Option<IRect>, options: Option<BlitOptions>) {
+        let src_rect = if let Some(fragment) = fragment {
+            IRect::intersect(fragment, src.bounds())
+        } else {
+            src.bounds()
+        };
+
+        let src_x_iter = scaled_iter(src_rect.width, dst_rect.width);
+        let src_y_iter = scaled_iter(src_rect.height, dst_rect.height);
+
+        for (dst_y, src_y) in (dst_rect.y..dst_rect.y + dst_rect.height).zip(src_y_iter) {
+            for (dst_x, src_x) in (dst_rect.x..dst_rect.x + dst_rect.width).zip(src_x_iter.clone()) {
+                let c = src.get_pixel_unchecked(src_x, src_y);
+                if !c.is_transparent() {
+                    self.put_pixel_unchecked(dst_x, dst_y, c);
+                }
+            }
+        }
+    }
 }
 
 pub struct BlitOptions {
@@ -228,4 +262,27 @@ impl Default for BlitOptions {
             flip_y: false,
         }
     }
+}
+
+fn scaled_iter(src: i32, dst: i32) -> impl ExactSizeIterator<Item = i32> + Clone {
+    let step = src / dst;
+    let rem = src % dst;
+
+    let mut pos = (src / 2) / dst;
+    let mut err = (src / 2) % dst;
+
+    (0..dst).map(move |i| {
+        if i != 0 {
+            pos += step;
+
+            if err >= dst - rem {
+                err -= dst - rem;
+                pos += 1;
+            } else {
+                err += rem;
+            }
+        }
+
+        pos
+    })
 }

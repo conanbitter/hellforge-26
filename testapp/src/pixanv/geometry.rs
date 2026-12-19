@@ -1,6 +1,6 @@
 use std::cmp::{max, min};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct IRect {
     pub x: i32,
     pub y: i32,

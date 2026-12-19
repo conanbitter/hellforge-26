@@ -14,7 +14,7 @@ impl Color {
     pub const WHITE: Color = Color::from_rgba(255, 255, 255, 255);
     pub const SIGNATURE_BLUE: Color = Color::from_rgba(58, 90, 115, 255);
 
-    const fn compose(r: u16, g: u16, b: u16) -> Color {
+    pub(crate) const fn compose(r: u16, g: u16, b: u16) -> Color {
         Color(r << 10 | g << 5 | b)
     }
 
@@ -29,7 +29,7 @@ impl Color {
         }
     }
 
-    pub const fn decompose(self) -> (u16, u16, u16) {
+    pub(crate) const fn decompose(self) -> (u16, u16, u16) {
         let r = (self.0 >> 10) & 31;
         let g = (self.0 >> 5) & 31;
         let b = self.0 & 31;
