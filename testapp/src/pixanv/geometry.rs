@@ -1,6 +1,9 @@
-use std::cmp::{max, min};
+use std::{
+    cmp::{max, min},
+    ops::{Add, AddAssign, Sub},
+};
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Debug)]
 pub struct IRect {
     pub x: i32,
     pub y: i32,
@@ -40,6 +43,41 @@ impl IRect {
             y: top,
             width,
             height,
+        }
+    }
+}
+
+impl Add for IRect {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self::Output {
+        IRect {
+            x: self.x + rhs.x,
+            y: self.y + rhs.y,
+            width: self.width + rhs.width,
+            height: self.height + rhs.height,
+        }
+    }
+}
+
+impl AddAssign for IRect {
+    fn add_assign(&mut self, rhs: Self) {
+        self.x += rhs.x;
+        self.y += rhs.y;
+        self.width += rhs.width;
+        self.height += rhs.height;
+    }
+}
+
+impl Sub for IRect {
+    type Output = Self;
+
+    fn sub(self, rhs: Self) -> Self::Output {
+        IRect {
+            x: self.x - rhs.x,
+            y: self.y - rhs.y,
+            width: self.width - rhs.width,
+            height: self.height - rhs.height,
         }
     }
 }

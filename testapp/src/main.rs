@@ -1,6 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use rfd::MessageDialogResult::No;
 use smol_str::SmolStr;
 
 use crate::pixanv::{BlitOptions, IRect, Image, InputButton};
@@ -8,31 +7,72 @@ use crate::pixanv::{BlitOptions, IRect, Image, InputButton};
 mod pixanv;
 
 struct TestApp {
-    rect: IRect,
+    dst_rect: IRect,
+    src_rect: IRect,
     test_image: pixanv::Image,
 }
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, _ctx: &mut pixanv::AppContext) {
-        self.test_image = Image::load("assets/calib.pim").unwrap();
-        self.rect.x = 10;
-        self.rect.y = 10;
-        self.rect.width = self.test_image.width() as i32;
-        self.rect.height = self.test_image.height() as i32;
+        self.test_image = Image::load("assets/test1.pim").unwrap();
+        self.dst_rect.x = 10;
+        self.dst_rect.y = 10;
+        self.dst_rect.width = self.test_image.width() as i32;
+        self.dst_rect.height = self.test_image.height() as i32;
+        self.src_rect = self.test_image.bounds();
     }
 
     fn update(&mut self, _dt: f32, ctx: &mut pixanv::AppContext) {
         if ctx.is_button_down(InputButton::KbArrowRight) {
-            self.rect.width += 1;
+            self.dst_rect.x += 1;
         }
         if ctx.is_button_down(InputButton::KbArrowLeft) {
-            self.rect.width -= 1;
+            self.dst_rect.x -= 1;
         }
         if ctx.is_button_down(InputButton::KbArrowDown) {
-            self.rect.height += 1;
+            self.dst_rect.y += 1;
         }
         if ctx.is_button_down(InputButton::KbArrowUp) {
-            self.rect.height -= 1;
+            self.dst_rect.y -= 1;
+        }
+
+        if ctx.is_button_down(InputButton::KbPageDown) {
+            self.dst_rect.width += 1;
+        }
+        if ctx.is_button_down(InputButton::KbDelete) {
+            self.dst_rect.width -= 1;
+        }
+        if ctx.is_button_down(InputButton::KbEnd) {
+            self.dst_rect.height += 1;
+        }
+        if ctx.is_button_down(InputButton::KbHome) {
+            self.dst_rect.height -= 1;
+        }
+
+        if ctx.is_button_down(InputButton::KbKeyD) {
+            self.src_rect.x += 1;
+        }
+        if ctx.is_button_down(InputButton::KbKeyA) {
+            self.src_rect.x -= 1;
+        }
+        if ctx.is_button_down(InputButton::KbKeyS) {
+            self.src_rect.y += 1;
+        }
+        if ctx.is_button_down(InputButton::KbKeyW) {
+            self.src_rect.y -= 1;
+        }
+
+        if ctx.is_button_down(InputButton::KbKeyL) {
+            self.src_rect.width += 1;
+        }
+        if ctx.is_button_down(InputButton::KbKeyJ) {
+            self.src_rect.width -= 1;
+        }
+        if ctx.is_button_down(InputButton::KbKeyK) {
+            self.src_rect.height += 1;
+        }
+        if ctx.is_button_down(InputButton::KbKeyI) {
+            self.src_rect.height -= 1;
         }
     }
 
@@ -41,17 +81,26 @@ impl pixanv::Application for TestApp {
         ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
         let opt = BlitOptions {
             //tint: pixanv::Color::from_rgba(100, 150, 200, 255),
+            flip_y: true,
             ..Default::default()
         };
-        ctx.frame().blit_scaled(&self.test_image, self.rect, None, Some(opt));
+        //ctx.frame()
+        //    .blit_scaled(&self.test_image, self.dst_rect, None, Some(opt));
+        ctx.frame().blit(
+            &self.test_image,
+            self.dst_rect.x,
+            self.dst_rect.y,
+            Some(self.src_rect),
+            Some(opt),
+        );
     }
 
     fn button_down(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {
-        println!("btn down \"{}\"", SmolStr::from(btn));
+        //println!("btn down \"{}\"", SmolStr::from(btn));
     }
 
     fn button_up(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {
-        println!("btn up \"{}\"", SmolStr::from(btn));
+        //println!("btn up \"{}\"", SmolStr::from(btn));
     }
 }
 
@@ -65,7 +114,8 @@ fn main() {
     };
 
     let app = TestApp {
-        rect: Default::default(),
+        dst_rect: Default::default(),
+        src_rect: Default::default(),
         test_image: Default::default(),
     };
 

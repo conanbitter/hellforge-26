@@ -195,14 +195,32 @@ impl Image {
     }
 
     pub fn blit(&mut self, src: &Self, x: i32, y: i32, fragment: Option<IRect>, options: Option<BlitOptions>) {
-        let src_rect = if let Some(fragment) = fragment {
-            IRect::intersect(fragment, src.bounds())
-        } else {
-            src.bounds()
+        let mut src_rect = fragment.unwrap_or(src.bounds());
+        let mut dst_rect = IRect {
+            x,
+            y,
+            width: src_rect.width,
+            height: src_rect.height,
         };
 
-        let options = options.unwrap_or_default();
+        let src_uncropped = src_rect;
+        src_rect = IRect::intersect(src_rect, src.bounds());
+        if src_rect.width <= 0 || src_rect.height <= 0 {
+            return;
+        }
+        dst_rect += src_rect - src_uncropped;
+        dst_rect.y += src_rect.width - src_uncropped.width;
+        dst_rect.height += src_rect.y - src_uncropped.y;
 
+        let dst_uncropped = dst_rect;
+        dst_rect = IRect::intersect(dst_rect, self.bounds());
+        if dst_rect.width <= 0 || dst_rect.height <= 0 {
+            return;
+        }
+        src_rect += dst_rect - dst_uncropped;
+
+        let options = options.unwrap_or_default();
+        /*
         let dst_rect = IRect::intersect(src_rect.move_to(x, y), self.bounds());
         if dst_rect.width <= 0 || dst_rect.height <= 0 {
             return;
@@ -218,7 +236,7 @@ impl Image {
             } else {
                 src_rect.y + dst_rect.y - y
             },
-        );
+        );*/
 
         if src.has_transparency || options.tint != Color::WHITE || options.flip_x {
             self.blit_pixel(src, src_rect, dst_rect, options);
