@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 mod appwindow;
 mod color;
 mod geometry;

@@ -11,6 +11,7 @@ pub struct Image {
     width: u32,
     height: u32,
     has_transparency: bool,
+    dirty: bool,
 }
 
 impl Image {
@@ -20,6 +21,7 @@ impl Image {
             width,
             height,
             has_transparency: false,
+            dirty: false,
         }
     }
 
@@ -65,6 +67,7 @@ impl Image {
             width,
             height,
             has_transparency,
+            dirty: false,
         })
     }
 
@@ -79,7 +82,10 @@ impl Image {
     }
 
     #[inline]
-    pub fn has_transparency(&self) -> bool {
+    pub fn has_transparency(&mut self) -> bool {
+        if self.dirty {
+            self.has_transparency = self.data.contains(&Color::TRANSPARENT);
+        }
         self.has_transparency
     }
 
@@ -88,22 +94,13 @@ impl Image {
             return;
         }
         self.data[(x + y * self.width as i32) as usize] = color;
-    }
-
-    #[inline]
-    pub fn put_pixel_unchecked(&mut self, x: i32, y: i32, color: Color) {
-        self.data[(x + y * self.width as i32) as usize] = color;
+        self.dirty = true;
     }
 
     pub fn get_pixel(&self, x: i32, y: i32) -> Color {
         let x = x.rem_euclid(self.width as i32);
         let y = y.rem_euclid(self.height as i32);
 
-        self.data[(x + y * self.width as i32) as usize]
-    }
-
-    #[inline]
-    fn get_pixel_unchecked(&self, x: i32, y: i32) -> Color {
         self.data[(x + y * self.width as i32) as usize]
     }
 
@@ -119,6 +116,8 @@ impl Image {
 
     pub fn fill(&mut self, color: Color) {
         self.data.fill(color);
+        self.has_transparency = color == Color::TRANSPARENT;
+        self.dirty = false;
     }
 
     pub fn raw_data(&self) -> &[u8] {
@@ -129,6 +128,8 @@ impl Image {
         self.data.resize_with((width * height) as usize, Default::default);
         self.width = width;
         self.height = height;
+        self.has_transparency = false;
+        self.dirty = false;
     }
 
     pub fn bounds(&self) -> IRect {
@@ -228,6 +229,8 @@ impl Image {
         } else {
             self.blit_fast(src, xs, ys.iter());
         }
+
+        self.dirty = true;
     }
 
     pub fn blit_scaled(&mut self, src: &Self, dst_rect: IRect, fragment: Option<IRect>, options: Option<BlitOptions>) {
@@ -269,6 +272,8 @@ impl Image {
         } else {
             self.blit_pixel(src, xs.iter_scaled(), ys.iter_scaled(), options.tint);
         }
+
+        self.dirty = true;
     }
 }
 
@@ -401,37 +406,4 @@ impl BlitAxis {
             (self.dst + i, self.src + offset as i32)
         })
     }
-}
-
-fn pixel_iter(start: i32, size: i32, flip: bool) -> impl DoubleEndedIterator<Item = i32> + Clone {
-    let step = if flip { -1 } else { 1 };
-    let first = if flip { start + size - 1 } else { start };
-
-    (0..size).map(move |i| first + i * step)
-}
-
-fn scaled_iter(
-    src_start: i32,
-    src_size: i32,
-    dst_start: i32,
-    dst_size: i32,
-    dst_limit: i32,
-    flip: bool,
-) -> impl DoubleEndedIterator<Item = (i32, i32)> + Clone {
-    let s = src_size as i64;
-    let d = dst_size as i64;
-
-    let begin = dst_start.max(0);
-    let end = dst_start.saturating_add(dst_size).min(dst_limit);
-
-    (begin..end).map(move |pos| {
-        let i = pos as i64 - dst_start as i64;
-
-        let i = if flip { d - 1 - i } else { i };
-
-        let offset = (i * s + s / 2) / d;
-        let src = src_start.saturating_add(offset as i32);
-
-        (pos, src)
-    })
 }
