@@ -1,15 +1,9 @@
 use std::{fs, io::Read, path::Path};
 
 use anyhow::bail;
-use either::Either;
 use zerocopy::IntoBytes;
 
-use crate::pixanv::geometry::{FRect, transfer_changes_scaled};
-
-use super::{
-    color::Color,
-    geometry::{IRect, transfer_changes},
-};
+use super::{color::Color, geometry::IRect};
 
 #[derive(Default)]
 pub struct Image {
@@ -146,19 +140,19 @@ impl Image {
         }
     }
 
-    fn blit_fast(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect, flip_y: bool) {
-        let width = src_rect.width as usize;
+    fn blit_fast(&mut self, src: &Self, xs: BlitAxis, ys: impl Iterator<Item = (i32, i32)>) {
+        let width = xs.len();
+        let src_x = xs.src_start();
+        let dst_x = xs.dst_start();
 
-        let ys = pixel_iter(src_rect.y, src_rect.height, flip_y);
+        let src_stride = src.width as usize;
+        let dst_stride = self.width as usize;
 
-        let mut dst_pos = dst_rect.y as usize * self.width as usize + dst_rect.x as usize;
-
-        for sy in ys {
-            let src_pos = sy as usize * src.width as usize + src_rect.x as usize;
+        for (dy, sy) in ys {
+            let src_pos = sy as usize * src_stride + src_x;
+            let dst_pos = dy as usize * dst_stride + dst_x;
 
             self.data[dst_pos..dst_pos + width].copy_from_slice(&src.data[src_pos..src_pos + width]);
-
-            dst_pos += self.width as usize;
         }
     }
 
@@ -178,33 +172,6 @@ impl Image {
 
                 if !c.is_transparent() {
                     self.data[dst_row + dx as usize] = transform(c);
-                }
-            }
-        }
-    }
-
-    fn blit_pixel_gen(
-        &mut self,
-        src: &Self,
-        src_rect: IRect,
-        dst_rect: IRect,
-        options: &BlitOptions,
-        transform: impl Fn(Color) -> Color,
-    ) {
-        let ys = pixel_iter(src_rect.y, src_rect.height, options.flip_y);
-
-        let xs = pixel_iter(src_rect.x, src_rect.width, options.flip_x);
-
-        for (y, sy) in ys.enumerate() {
-            let src_row = sy as usize * src.width as usize;
-
-            let dst_row = (dst_rect.y as usize + y) * self.width as usize + dst_rect.x as usize;
-
-            for (x, sx) in xs.clone().enumerate() {
-                let c = src.data[src_row + sx as usize];
-
-                if !c.is_transparent() {
-                    self.data[dst_row + x] = transform(c);
                 }
             }
         }
@@ -231,78 +198,77 @@ impl Image {
     }
 
     pub fn blit(&mut self, src: &Self, x: i32, y: i32, fragment: Option<IRect>, options: Option<BlitOptions>) {
-        let mut src_rect = fragment.unwrap_or(src.bounds());
-        let mut dst_rect = IRect {
-            x,
-            y,
-            width: src_rect.width,
-            height: src_rect.height,
-        };
-
+        let rect = fragment.unwrap_or_else(|| src.bounds());
         let options = options.unwrap_or_default();
 
-        let src_uncropped = src_rect;
-        src_rect = IRect::intersect(src_rect, src.bounds());
-        if src_rect.width <= 0 || src_rect.height <= 0 {
+        let Some(xs) = BlitAxis::new(
+            rect.x,
+            x,
+            rect.width,
+            src.width as i32,
+            self.width as i32,
+            options.flip_x,
+        ) else {
             return;
-        }
-        transfer_changes(&mut dst_rect, &src_uncropped, &src_rect, &options);
+        };
 
-        let dst_uncropped = dst_rect;
-        dst_rect = IRect::intersect(dst_rect, self.bounds());
-        if dst_rect.width <= 0 || dst_rect.height <= 0 {
+        let Some(ys) = BlitAxis::new(
+            rect.y,
+            y,
+            rect.height,
+            src.height as i32,
+            self.height as i32,
+            options.flip_y,
+        ) else {
             return;
-        }
-        transfer_changes(&mut src_rect, &dst_uncropped, &dst_rect, &options);
+        };
 
         if src.has_transparency || options.tint != Color::WHITE || options.flip_x {
-            let xs =
-                (dst_rect.x..dst_rect.x + dst_rect.width).zip(pixel_iter(src_rect.x, src_rect.width, options.flip_x));
-
-            let ys =
-                (dst_rect.y..dst_rect.y + dst_rect.height).zip(pixel_iter(src_rect.y, src_rect.height, options.flip_y));
-
-            self.blit_pixel(src, xs, ys, options.tint);
+            self.blit_pixel(src, xs.iter(), ys.iter(), options.tint);
         } else {
-            self.blit_fast(src, src_rect, dst_rect, options.flip_y);
+            self.blit_fast(src, xs, ys.iter());
         }
     }
 
     pub fn blit_scaled(&mut self, src: &Self, dst_rect: IRect, fragment: Option<IRect>, options: Option<BlitOptions>) {
-        let src_rect = fragment.unwrap_or(src.bounds());
+        let rect = fragment.unwrap_or_else(|| src.bounds());
 
-        if src_rect.width <= 0 || src_rect.height <= 0 || dst_rect.width <= 0 || dst_rect.height <= 0 {
-            return;
-        }
-
-        if src_rect.width == dst_rect.width && src_rect.height == dst_rect.height {
-            self.blit(src, dst_rect.x, dst_rect.y, Some(src_rect), options);
+        if rect.width == dst_rect.width && rect.height == dst_rect.height {
+            self.blit(src, dst_rect.x, dst_rect.y, Some(rect), options);
             return;
         }
 
         let options = options.unwrap_or_default();
 
-        let xs = scaled_iter(
-            src_rect.x,
-            src_rect.width,
+        let Some(xs) = BlitAxis::new_scaled(
+            rect.x,
             dst_rect.x,
+            rect.width,
             dst_rect.width,
+            src.width as i32,
             self.width as i32,
             options.flip_x,
-        )
-        .filter(|&(_, sx)| (sx as u32) < src.width);
+        ) else {
+            return;
+        };
 
-        let ys = scaled_iter(
-            src_rect.y,
-            src_rect.height,
+        let Some(ys) = BlitAxis::new_scaled(
+            rect.y,
             dst_rect.y,
+            rect.height,
             dst_rect.height,
+            src.height as i32,
             self.height as i32,
             options.flip_y,
-        )
-        .filter(|&(_, sy)| (sy as u32) < src.height);
+        ) else {
+            return;
+        };
 
-        self.blit_pixel(src, xs, ys, options.tint);
+        if rect.width == dst_rect.width && !options.flip_x && !src.has_transparency && options.tint == Color::WHITE {
+            self.blit_fast(src, xs, ys.iter_scaled());
+        } else {
+            self.blit_pixel(src, xs.iter_scaled(), ys.iter_scaled(), options.tint);
+        }
     }
 }
 
@@ -319,6 +285,121 @@ impl Default for BlitOptions {
             flip_x: false,
             flip_y: false,
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct BlitAxis {
+    src: i32,
+    dst: i32,
+    src_size: i32,
+    dst_size: i32,
+    begin: i32,
+    end: i32,
+    flip: bool,
+}
+
+impl BlitAxis {
+    fn new_scaled(
+        src: i32,
+        dst: i32,
+        src_size: i32,
+        dst_size: i32,
+        src_limit: i32,
+        dst_limit: i32,
+        flip: bool,
+    ) -> Option<Self> {
+        if src_size <= 0 || dst_size <= 0 {
+            return None;
+        }
+
+        let s = src_size as i64;
+        let d = dst_size as i64;
+
+        let mut begin = 0.max(-(dst as i64));
+        let mut end = d.min(dst_limit as i64 - dst as i64);
+
+        if begin >= end {
+            return None;
+        }
+
+        let inverse = |x: i64| {
+            let x = x.clamp(0, s);
+
+            if s == d { x } else { (x * d + s - 1 - s / 2) / s }
+        };
+
+        let left = inverse(-(src as i64));
+        let right = inverse(src_limit as i64 - src as i64);
+
+        if flip {
+            begin = begin.max(d - right);
+            end = end.min(d - left);
+        } else {
+            begin = begin.max(left);
+            end = end.min(right);
+        }
+
+        if begin >= end {
+            return None;
+        }
+
+        Some(Self {
+            src,
+            dst,
+            src_size,
+            dst_size,
+            begin: begin as i32,
+            end: end as i32,
+            flip,
+        })
+    }
+
+    fn new(src: i32, dst: i32, size: i32, src_limit: i32, dst_limit: i32, flip: bool) -> Option<Self> {
+        Self::new_scaled(src, dst, size, size, src_limit, dst_limit, flip)
+    }
+
+    #[inline]
+    fn len(&self) -> usize {
+        (self.end - self.begin) as usize
+    }
+
+    #[inline]
+    fn dst_start(&self) -> usize {
+        (self.dst + self.begin) as usize
+    }
+
+    #[inline]
+    fn src_start(&self) -> usize {
+        debug_assert_eq!(self.src_size, self.dst_size);
+        debug_assert!(!self.flip);
+
+        (self.src + self.begin) as usize
+    }
+
+    fn iter(self) -> impl DoubleEndedIterator<Item = (i32, i32)> + ExactSizeIterator + Clone {
+        debug_assert_eq!(self.src_size, self.dst_size);
+
+        let step = if self.flip { -1 } else { 1 };
+        let first = if self.flip { self.src_size - 1 } else { 0 };
+
+        (self.begin..self.end).map(move |i| (self.dst + i, self.src + (first + i * step)))
+    }
+
+    fn iter_scaled(self) -> impl DoubleEndedIterator<Item = (i32, i32)> + ExactSizeIterator + Clone {
+        let s = self.src_size as i64;
+        let d = self.dst_size as i64;
+
+        let step = if self.flip { -1 } else { 1 };
+
+        let first = if self.flip { d - 1 } else { 0 };
+
+        (self.begin..self.end).map(move |i| {
+            let j = first + i as i64 * step;
+            let offset = (j * s + s / 2) / d;
+
+            (self.dst + i, self.src + offset as i32)
+        })
     }
 }
 

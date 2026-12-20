@@ -1,7 +1,5 @@
 use std::cmp::{max, min};
 
-use super::image::BlitOptions;
-
 #[derive(Clone, Copy, Default, Debug)]
 pub struct IRect {
     pub x: i32,
@@ -173,47 +171,4 @@ pub fn adjust_frame(
             (viewport, frame)
         }
     }
-}
-
-pub fn transfer_changes(dst: &mut IRect, src_old: &IRect, src_new: &IRect, options: &BlitOptions) {
-    if options.flip_x {
-        dst.x += (src_old.width + src_old.x) - (src_new.width + src_new.x);
-    } else {
-        dst.x += src_new.x - src_old.x;
-    }
-
-    if options.flip_y {
-        dst.y += (src_old.height + src_old.y) - (src_new.height + src_new.y);
-    } else {
-        dst.y += src_new.y - src_old.y;
-    }
-
-    dst.width += src_new.width - src_old.width;
-    dst.height += src_new.height - src_old.height;
-}
-
-pub fn transfer_changes_scaled(
-    dst: &mut FRect,
-    src_old: &FRect,
-    src_new: &FRect,
-    options: &BlitOptions,
-    orig_dst: &FRect,
-    orig_src: &FRect,
-) {
-    let sx = orig_dst.width / orig_src.width;
-    let sy = orig_dst.height / orig_src.height;
-    if options.flip_x {
-        dst.x += ((src_old.width + src_old.x) - (src_new.width + src_new.x)) * sx;
-    } else {
-        dst.x += (src_new.x - src_old.x) * sx;
-    }
-
-    if options.flip_y {
-        dst.y += ((src_old.height + src_old.y) - (src_new.height + src_new.y)) * sy;
-    } else {
-        dst.y += (src_new.y - src_old.y) * sy;
-    }
-
-    dst.width += (src_new.width - src_old.width) * sx;
-    dst.height += (src_new.height - src_old.height) * sy;
 }
