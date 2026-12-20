@@ -4,7 +4,7 @@ use anyhow::bail;
 use either::Either;
 use zerocopy::IntoBytes;
 
-use crate::pixanv::geometry::transfer_changes_scaled;
+use crate::pixanv::geometry::{FRect, transfer_changes_scaled};
 
 use super::{
     color::Color,
@@ -232,33 +232,42 @@ impl Image {
     }
 
     pub fn blit_scaled(&mut self, src: &Self, dst_rect: IRect, fragment: Option<IRect>, options: Option<BlitOptions>) {
-        let mut src_rect = fragment.unwrap_or(src.bounds());
+        let mut src_rect: FRect = fragment.unwrap_or(src.bounds()).into();
         let src_orig = src_rect;
-        let dst_orig = dst_rect;
-        let mut dst_rect = dst_rect;
+        let dst_orig: FRect = dst_rect.into();
+        let mut dst_rect = dst_orig;
 
         let options = options.unwrap_or_default();
 
         let src_uncropped = src_rect;
-        src_rect = IRect::intersect(src_rect, src.bounds());
-        if src_rect.width <= 0 || src_rect.height <= 0 {
+        src_rect = FRect::intersect(src_rect, src.bounds().into());
+        if src_rect.width <= 0.0 || src_rect.height <= 0.0 {
             return;
         }
         transfer_changes_scaled(&mut dst_rect, &src_uncropped, &src_rect, &options, &dst_orig, &src_orig);
 
         let dst_uncropped = dst_rect;
-        dst_rect = IRect::intersect(dst_rect, self.bounds());
-        if dst_rect.width <= 0 || dst_rect.height <= 0 {
+        dst_rect = FRect::intersect(dst_rect, self.bounds().into());
+        if dst_rect.width <= 0.0 || dst_rect.height <= 0.0 {
             return;
         }
         transfer_changes_scaled(&mut src_rect, &dst_uncropped, &dst_rect, &options, &src_orig, &dst_orig);
 
-        let src_x_iter = scaled_iter(src_rect.width, dst_rect.width);
-        let src_y_iter = scaled_iter(src_rect.height, dst_rect.height);
+        let y1 = dst_rect.y as i32;
+        let y2 = (dst_rect.y + dst_rect.height) as i32;
+        let x1 = dst_rect.x as i32;
+        let x2 = (dst_rect.x + dst_rect.width) as i32;
 
-        for (dst_y, src_y) in (dst_rect.y..dst_rect.y + dst_rect.height).zip(src_y_iter) {
-            for (dst_x, src_x) in (dst_rect.x..dst_rect.x + dst_rect.width).zip(src_x_iter.clone()) {
-                let c = src.get_pixel_unchecked(src_rect.x + src_x, src_rect.y + src_y);
+        let xa = src_rect.width / dst_rect.width;
+        let xb = src_rect.x - dst_rect.x * xa;
+        let ya = src_rect.height / dst_rect.height;
+        let yb = src_rect.y - dst_rect.y * ya;
+
+        for dst_y in y1..y2 {
+            for dst_x in x1..x2 {
+                let src_x = (dst_x as f32 * xa + xb) as i32;
+                let src_y = (dst_y as f32 * ya + yb) as i32;
+                let c = src.get_pixel_unchecked(src_x, src_y);
                 if !c.is_transparent() {
                     self.put_pixel_unchecked(dst_x, dst_y, c);
                 }
@@ -283,25 +292,9 @@ impl Default for BlitOptions {
     }
 }
 
-fn scaled_iter(src: i32, dst: i32) -> impl ExactSizeIterator<Item = i32> + Clone {
-    let step = src / dst;
-    let rem = src % dst;
+fn scaled_iter(src: i32, dst: i32) -> impl DoubleEndedIterator<Item = i32> + ExactSizeIterator + Clone {
+    let s = src as u128;
+    let d = dst as u128;
 
-    let mut pos = (src / 2) / dst;
-    let mut err = (src / 2) % dst;
-
-    (0..dst).map(move |i| {
-        if i != 0 {
-            pos += step;
-
-            if err >= dst - rem {
-                err -= dst - rem;
-                pos += 1;
-            } else {
-                err += rem;
-            }
-        }
-
-        pos
-    })
+    (0..dst).map(move |i| ((i as u128 * s + s / 2) / d) as i32)
 }

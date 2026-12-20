@@ -34,14 +34,44 @@ impl IRect {
         let right = min(rect1.x + rect1.width, rect2.x + rect2.width);
         let bottom = min(rect1.y + rect1.height, rect2.y + rect2.height);
 
-        let width = max(0, right - left);
-        let height = max(0, bottom - top);
+        let width = right - left;
+        let height = bottom - top;
 
         Self {
             x: left,
             y: top,
             width,
             height,
+        }
+    }
+}
+
+impl FRect {
+    pub fn intersect(rect1: Self, rect2: Self) -> Self {
+        let left = f32::max(rect1.x, rect2.x);
+        let top = f32::max(rect1.y, rect2.y);
+        let right = f32::min(rect1.x + rect1.width, rect2.x + rect2.width);
+        let bottom = f32::min(rect1.y + rect1.height, rect2.y + rect2.height);
+
+        let width = right - left;
+        let height = bottom - top;
+
+        Self {
+            x: left,
+            y: top,
+            width,
+            height,
+        }
+    }
+}
+
+impl From<IRect> for FRect {
+    fn from(value: IRect) -> Self {
+        FRect {
+            x: value.x as f32,
+            y: value.y as f32,
+            width: value.width as f32,
+            height: value.height as f32,
         }
     }
 }
@@ -163,25 +193,27 @@ pub fn transfer_changes(dst: &mut IRect, src_old: &IRect, src_new: &IRect, optio
 }
 
 pub fn transfer_changes_scaled(
-    dst: &mut IRect,
-    src_old: &IRect,
-    src_new: &IRect,
+    dst: &mut FRect,
+    src_old: &FRect,
+    src_new: &FRect,
     options: &BlitOptions,
-    orig_dst: &IRect,
-    orig_src: &IRect,
+    orig_dst: &FRect,
+    orig_src: &FRect,
 ) {
+    let sx = orig_dst.width / orig_src.width;
+    let sy = orig_dst.height / orig_src.height;
     if options.flip_x {
-        dst.x += ((src_old.width + src_old.x) - (src_new.width + src_new.x)) * orig_dst.width / orig_src.width;
+        dst.x += ((src_old.width + src_old.x) - (src_new.width + src_new.x)) * sx;
     } else {
-        dst.x += (src_new.x - src_old.x) * orig_dst.width / orig_src.width;
+        dst.x += (src_new.x - src_old.x) * sx;
     }
 
     if options.flip_y {
-        dst.y += ((src_old.height + src_old.y) - (src_new.height + src_new.y)) * orig_dst.height / orig_src.height;
+        dst.y += ((src_old.height + src_old.y) - (src_new.height + src_new.y)) * sy;
     } else {
-        dst.y += (src_new.y - src_old.y) * orig_dst.height / orig_src.height;
+        dst.y += (src_new.y - src_old.y) * sy;
     }
 
-    dst.width += (src_new.width - src_old.width) * orig_dst.width / orig_src.width;
-    dst.height += (src_new.height - src_old.height) * orig_dst.height / orig_src.height;
+    dst.width += (src_new.width - src_old.width) * sx;
+    dst.height += (src_new.height - src_old.height) * sx;
 }
