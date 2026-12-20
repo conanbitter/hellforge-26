@@ -149,53 +149,57 @@ impl Image {
     fn blit_fast(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect, flip_y: bool) {
         let width = src_rect.width as usize;
 
-        let src_iterator = if flip_y {
-            Either::Right((src_rect.y..src_rect.y + src_rect.height).rev())
-        } else {
-            Either::Left(src_rect.y..src_rect.y + src_rect.height)
-        };
+        let ys = pixel_iter(src_rect.y, src_rect.height, flip_y);
 
-        for (dst_y, src_y) in (dst_rect.y..dst_rect.y + src_rect.height).zip(src_iterator) {
-            let dst_pos = (dst_rect.x + dst_y * self.width as i32) as usize;
-            let src_pos = (src_rect.x + src_y * src.width as i32) as usize;
+        let mut dst_pos = dst_rect.y as usize * self.width as usize + dst_rect.x as usize;
+
+        for sy in ys {
+            let src_pos = sy as usize * src.width as usize + src_rect.x as usize;
 
             self.data[dst_pos..dst_pos + width].copy_from_slice(&src.data[src_pos..src_pos + width]);
+
+            dst_pos += self.width as usize;
+        }
+    }
+
+    fn blit_pixel_gen(
+        &mut self,
+        src: &Self,
+        src_rect: IRect,
+        dst_rect: IRect,
+        options: &BlitOptions,
+        transform: impl Fn(Color) -> Color,
+    ) {
+        let ys = pixel_iter(src_rect.y, src_rect.height, options.flip_y);
+
+        let xs = pixel_iter(src_rect.x, src_rect.width, options.flip_x);
+
+        for (y, sy) in ys.enumerate() {
+            let src_row = sy as usize * src.width as usize;
+
+            let dst_row = (dst_rect.y as usize + y) * self.width as usize + dst_rect.x as usize;
+
+            for (x, sx) in xs.clone().enumerate() {
+                let c = src.data[src_row + sx as usize];
+
+                if !c.is_transparent() {
+                    self.data[dst_row + x] = transform(c);
+                }
+            }
         }
     }
 
     fn blit_pixel(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect, options: BlitOptions) {
-        let src_y_iter = if options.flip_y {
-            Either::Right((src_rect.y..src_rect.y + src_rect.height).rev())
-        } else {
-            Either::Left(src_rect.y..src_rect.y + src_rect.height)
-        };
-        let src_x_iter = if options.flip_x {
-            Either::Right((src_rect.x..src_rect.x + src_rect.width).rev())
-        } else {
-            Either::Left(src_rect.x..src_rect.x + src_rect.width)
-        };
-
         if options.tint == Color::WHITE {
-            for (dst_y, src_y) in (dst_rect.y..dst_rect.y + src_rect.height).zip(src_y_iter) {
-                for (dst_x, src_x) in (dst_rect.x..dst_rect.x + src_rect.width).zip(src_x_iter.clone()) {
-                    let c = src.get_pixel_unchecked(src_x, src_y);
-                    if !c.is_transparent() {
-                        self.put_pixel_unchecked(dst_x, dst_y, c);
-                    }
-                }
-            }
+            self.blit_pixel_gen(src, src_rect, dst_rect, &options, |c| c);
         } else {
             let (tr, tg, tb) = options.tint.decompose();
-            for (dst_y, src_y) in (dst_rect.y..dst_rect.y + src_rect.height).zip(src_y_iter) {
-                for (dst_x, src_x) in (dst_rect.x..dst_rect.x + src_rect.width).zip(src_x_iter.clone()) {
-                    let c = src.get_pixel_unchecked(src_x, src_y);
-                    if !c.is_transparent() {
-                        let (r, g, b) = c.decompose();
-                        let c = Color::compose(r * tr / 31, g * tg / 31, b * tb / 31);
-                        self.put_pixel_unchecked(dst_x, dst_y, c);
-                    }
-                }
-            }
+
+            self.blit_pixel_gen(src, src_rect, dst_rect, &options, |c| {
+                let (r, g, b) = c.decompose();
+
+                Color::compose(r * tr / 31, g * tg / 31, b * tb / 31)
+            });
         }
     }
 
@@ -232,63 +236,63 @@ impl Image {
     }
 
     pub fn blit_scaled(&mut self, src: &Self, dst_rect: IRect, fragment: Option<IRect>, options: Option<BlitOptions>) {
-        let mut src_rect: FRect = fragment.unwrap_or(src.bounds()).into();
-        let src_orig = src_rect;
-        let dst_orig: FRect = dst_rect.into();
-        let mut dst_rect = dst_orig;
+        let src_rect = fragment.unwrap_or(src.bounds());
+
+        if src_rect.width <= 0 || src_rect.height <= 0 || dst_rect.width <= 0 || dst_rect.height <= 0 {
+            return;
+        }
+
+        if src_rect.width == dst_rect.width && src_rect.height == dst_rect.height {
+            self.blit(src, dst_rect.x, dst_rect.y, Some(src_rect), options);
+            return;
+        }
 
         let options = options.unwrap_or_default();
 
-        let src_uncropped = src_rect;
-        src_rect = FRect::intersect(src_rect, src.bounds().into());
-        if src_rect.width <= 0.0 || src_rect.height <= 0.0 {
-            return;
-        }
-        transfer_changes_scaled(&mut dst_rect, &src_uncropped, &src_rect, &options, &dst_orig, &src_orig);
+        let xs = scaled_iter(
+            src_rect.x,
+            src_rect.width,
+            dst_rect.x,
+            dst_rect.width,
+            self.width as i32,
+            options.flip_x,
+        );
 
-        let dst_uncropped = dst_rect;
-        dst_rect = FRect::intersect(dst_rect, self.bounds().into());
-        if dst_rect.width <= 0.0 || dst_rect.height <= 0.0 {
-            return;
-        }
-        transfer_changes_scaled(&mut src_rect, &dst_uncropped, &dst_rect, &options, &src_orig, &dst_orig);
+        let ys = scaled_iter(
+            src_rect.y,
+            src_rect.height,
+            dst_rect.y,
+            dst_rect.height,
+            self.height as i32,
+            options.flip_y,
+        );
 
-        let y1 = dst_rect.y as i32;
-        let y2 = (dst_rect.y + dst_rect.height) as i32;
-        let x1 = dst_rect.x as i32;
-        let x2 = (dst_rect.x + dst_rect.width) as i32;
+        let (tr, tg, tb) = options.tint.decompose();
+        let tinted = options.tint != Color::WHITE;
 
-        let xa = if options.flip_x {
-            -src_rect.width / dst_rect.width
-        } else {
-            src_rect.width / dst_rect.width
-        };
-        let xb = if options.flip_x {
-            src_rect.x + src_rect.width - dst_rect.x * xa
-        } else {
-            src_rect.x - dst_rect.x * xa
-        };
-        let ya = if options.flip_y {
-            -src_rect.height / dst_rect.height
-        } else {
-            src_rect.height / dst_rect.height
-        };
-        let yb = if options.flip_y {
-            src_rect.y + src_rect.height - dst_rect.y * ya
-        } else {
-            src_rect.y - dst_rect.y * ya
-        };
+        for (dy, sy) in ys {
+            if sy as u32 >= src.height {
+                continue;
+            }
 
-        for dst_y in y1..y2 {
-            for dst_x in x1..x2 {
-                let src_x = ((dst_x as f32 + 0.5) * xa + xb) as i32;
-                let src_y = ((dst_y as f32 + 0.5) * ya + yb) as i32;
-                //println!("{}", dst_x as f32 * xa + xb);
-                //println!("x:{}  y:{}", src_x, src_y);
-                let c = src.get_pixel_unchecked(src_x, src_y);
-                if !c.is_transparent() {
-                    self.put_pixel_unchecked(dst_x, dst_y, c);
+            let src_row = sy as usize * src.width as usize;
+            let dst_row = dy as usize * self.width as usize;
+
+            for (dx, sx) in xs.clone() {
+                if sx as u32 >= src.width {
+                    continue;
                 }
+
+                let mut c = src.data[src_row + sx as usize];
+                if c.is_transparent() {
+                    continue;
+                }
+                if tinted {
+                    let (r, g, b) = c.decompose();
+
+                    c = Color::compose(r * tr / 31, g * tg / 31, b * tb / 31);
+                }
+                self.data[dst_row + dx as usize] = c;
             }
         }
     }
@@ -310,9 +314,35 @@ impl Default for BlitOptions {
     }
 }
 
-fn scaled_iter(src: i32, dst: i32) -> impl DoubleEndedIterator<Item = i32> + ExactSizeIterator + Clone {
-    let s = src as u128;
-    let d = dst as u128;
+fn pixel_iter(start: i32, size: i32, flip: bool) -> impl DoubleEndedIterator<Item = i32> + Clone {
+    let step = if flip { -1 } else { 1 };
+    let first = if flip { start + size - 1 } else { start };
 
-    (0..dst).map(move |i| ((i as u128 * s + s / 2) / d) as i32)
+    (0..size).map(move |i| first + i * step)
+}
+
+fn scaled_iter(
+    src_start: i32,
+    src_size: i32,
+    dst_start: i32,
+    dst_size: i32,
+    dst_limit: i32,
+    flip: bool,
+) -> impl DoubleEndedIterator<Item = (i32, i32)> + Clone {
+    let s = src_size as i64;
+    let d = dst_size as i64;
+
+    let begin = dst_start.max(0);
+    let end = dst_start.saturating_add(dst_size).min(dst_limit);
+
+    (begin..end).map(move |pos| {
+        let i = pos as i64 - dst_start as i64;
+
+        let i = if flip { d - 1 - i } else { i };
+
+        let offset = (i * s + s / 2) / d;
+        let src = src_start.saturating_add(offset as i32);
+
+        (pos, src)
+    })
 }
