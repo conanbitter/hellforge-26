@@ -215,5 +215,5 @@ pub fn transfer_changes_scaled(
     }
 
     dst.width += (src_new.width - src_old.width) * sx;
-    dst.height += (src_new.height - src_old.height) * sx;
+    dst.height += (src_new.height - src_old.height) * sy;
 }

@@ -258,15 +258,33 @@ impl Image {
         let x1 = dst_rect.x as i32;
         let x2 = (dst_rect.x + dst_rect.width) as i32;
 
-        let xa = src_rect.width / dst_rect.width;
-        let xb = src_rect.x - dst_rect.x * xa;
-        let ya = src_rect.height / dst_rect.height;
-        let yb = src_rect.y - dst_rect.y * ya;
+        let xa = if options.flip_x {
+            -src_rect.width / dst_rect.width
+        } else {
+            src_rect.width / dst_rect.width
+        };
+        let xb = if options.flip_x {
+            src_rect.x + src_rect.width - dst_rect.x * xa
+        } else {
+            src_rect.x - dst_rect.x * xa
+        };
+        let ya = if options.flip_y {
+            -src_rect.height / dst_rect.height
+        } else {
+            src_rect.height / dst_rect.height
+        };
+        let yb = if options.flip_y {
+            src_rect.y + src_rect.height - dst_rect.y * ya
+        } else {
+            src_rect.y - dst_rect.y * ya
+        };
 
         for dst_y in y1..y2 {
             for dst_x in x1..x2 {
-                let src_x = (dst_x as f32 * xa + xb) as i32;
-                let src_y = (dst_y as f32 * ya + yb) as i32;
+                let src_x = ((dst_x as f32 + 0.5) * xa + xb) as i32;
+                let src_y = ((dst_y as f32 + 0.5) * ya + yb) as i32;
+                //println!("{}", dst_x as f32 * xa + xb);
+                //println!("x:{}  y:{}", src_x, src_y);
                 let c = src.get_pixel_unchecked(src_x, src_y);
                 if !c.is_transparent() {
                     self.put_pixel_unchecked(dst_x, dst_y, c);

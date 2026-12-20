@@ -81,8 +81,8 @@ impl pixanv::Application for TestApp {
         ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
         let opt = BlitOptions {
             //tint: pixanv::Color::from_rgba(100, 150, 200, 255),
-            //flip_y: true,
-            //flip_x: true,
+            flip_y: true,
+            flip_x: true,
             ..Default::default()
         };
         ctx.frame()
