@@ -85,15 +85,15 @@ impl pixanv::Application for TestApp {
             flip_x: true,
             ..Default::default()
         };
-        //ctx.frame()
-        //    .blit_scaled(&self.test_image, self.dst_rect, Some(self.src_rect), Some(opt));
-        ctx.frame().blit(
+        ctx.frame()
+            .blit_scaled(&self.test_image, self.dst_rect, Some(self.src_rect), Some(opt));
+        /*ctx.frame().blit(
             &self.test_image,
             self.dst_rect.x,
             self.dst_rect.y,
             Some(self.src_rect),
             Some(opt),
-        );
+        );*/
     }
 
     fn button_down(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {

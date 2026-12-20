@@ -162,6 +162,27 @@ impl Image {
         }
     }
 
+    fn blit_generic(
+        &mut self,
+        src: &Self,
+        xs: impl Iterator<Item = (i32, i32)> + Clone,
+        ys: impl Iterator<Item = (i32, i32)>,
+        transform: impl Fn(Color) -> Color,
+    ) {
+        for (dy, sy) in ys {
+            let src_row = sy as usize * src.width as usize;
+            let dst_row = dy as usize * self.width as usize;
+
+            for (dx, sx) in xs.clone() {
+                let c = src.data[src_row + sx as usize];
+
+                if !c.is_transparent() {
+                    self.data[dst_row + dx as usize] = transform(c);
+                }
+            }
+        }
+    }
+
     fn blit_pixel_gen(
         &mut self,
         src: &Self,
@@ -189,13 +210,19 @@ impl Image {
         }
     }
 
-    fn blit_pixel(&mut self, src: &Self, src_rect: IRect, dst_rect: IRect, options: BlitOptions) {
-        if options.tint == Color::WHITE {
-            self.blit_pixel_gen(src, src_rect, dst_rect, &options, |c| c);
+    fn blit_pixel(
+        &mut self,
+        src: &Self,
+        xs: impl Iterator<Item = (i32, i32)> + Clone,
+        ys: impl Iterator<Item = (i32, i32)>,
+        tint: Color,
+    ) {
+        if tint == Color::WHITE {
+            self.blit_generic(src, xs, ys, |c| c);
         } else {
-            let (tr, tg, tb) = options.tint.decompose();
+            let (tr, tg, tb) = tint.decompose();
 
-            self.blit_pixel_gen(src, src_rect, dst_rect, &options, |c| {
+            self.blit_generic(src, xs, ys, |c| {
                 let (r, g, b) = c.decompose();
 
                 Color::compose(r * tr / 31, g * tg / 31, b * tb / 31)
@@ -229,7 +256,13 @@ impl Image {
         transfer_changes(&mut src_rect, &dst_uncropped, &dst_rect, &options);
 
         if src.has_transparency || options.tint != Color::WHITE || options.flip_x {
-            self.blit_pixel(src, src_rect, dst_rect, options);
+            let xs =
+                (dst_rect.x..dst_rect.x + dst_rect.width).zip(pixel_iter(src_rect.x, src_rect.width, options.flip_x));
+
+            let ys =
+                (dst_rect.y..dst_rect.y + dst_rect.height).zip(pixel_iter(src_rect.y, src_rect.height, options.flip_y));
+
+            self.blit_pixel(src, xs, ys, options.tint);
         } else {
             self.blit_fast(src, src_rect, dst_rect, options.flip_y);
         }
@@ -256,7 +289,8 @@ impl Image {
             dst_rect.width,
             self.width as i32,
             options.flip_x,
-        );
+        )
+        .filter(|&(_, sx)| (sx as u32) < src.width);
 
         let ys = scaled_iter(
             src_rect.y,
@@ -265,36 +299,10 @@ impl Image {
             dst_rect.height,
             self.height as i32,
             options.flip_y,
-        );
+        )
+        .filter(|&(_, sy)| (sy as u32) < src.height);
 
-        let (tr, tg, tb) = options.tint.decompose();
-        let tinted = options.tint != Color::WHITE;
-
-        for (dy, sy) in ys {
-            if sy as u32 >= src.height {
-                continue;
-            }
-
-            let src_row = sy as usize * src.width as usize;
-            let dst_row = dy as usize * self.width as usize;
-
-            for (dx, sx) in xs.clone() {
-                if sx as u32 >= src.width {
-                    continue;
-                }
-
-                let mut c = src.data[src_row + sx as usize];
-                if c.is_transparent() {
-                    continue;
-                }
-                if tinted {
-                    let (r, g, b) = c.decompose();
-
-                    c = Color::compose(r * tr / 31, g * tg / 31, b * tb / 31);
-                }
-                self.data[dst_row + dx as usize] = c;
-            }
-        }
+        self.blit_pixel(src, xs, ys, options.tint);
     }
 }
 
