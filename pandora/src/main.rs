@@ -2,13 +2,20 @@ use image::{ImageReader, RgbaImage};
 use lz4_flex::compress_prepend_size;
 
 use crate::color::{Color16, Color32};
-use std::{fs, io::Write, path::Path};
+use std::{
+    cmp::{max, min},
+    collections::HashMap,
+    fs,
+    io::Write,
+    path::Path,
+};
 
 mod color;
 
 #[repr(u8)]
 enum FormatId {
     ImageV1,
+    FontV1,
 }
 
 #[derive(bitcode::Encode)]
@@ -154,11 +161,186 @@ fn debug_save(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Resul
     Ok(())
 }
 
+const CHARS: &str =
+    " !\"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f";
+const FALLBACK: char = '\x7f';
+const ROWS: u32 = 6;
+const COLS: u32 = 16;
+const SPACE_WIDTH: i32 = 7;
+
+struct CharEntry {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    y_offset: i32,
+}
+
+#[derive(Debug)]
+enum CharSequenceEntry {
+    Single(u32),
+    Range(u32, u32),
+}
+
+const RANGE_TAG: u32 = 1 << 31;
+
+fn encode_fragment(image: &PandoraImage, x: i32, y: i32, width: i32, height: i32) -> Option<Vec<u8>> {
+    if width <= 0 && height <= 0 {
+        return None;
+    }
+
+    // RLE_ZERO compression
+    let mut data: Vec<u8> = vec![];
+    let mut accum = 0u8;
+
+    for py in y..y + height {
+        for px in x..x + width {
+            let pixel = image.data[(px + py * image.width as i32) as usize];
+            if pixel.is_transparent() {
+                if accum < MAX_TRANSP_COUNT8 {
+                    accum += 1;
+                } else {
+                    data.push((accum - 1) | 1 << 7);
+                    accum = 1;
+                }
+            } else {
+                if accum > 0 {
+                    data.push((accum - 1) | 1 << 7);
+                    accum = 0;
+                }
+                let bytes = pixel.0.to_le_bytes();
+                data.push(bytes[1]);
+                data.push(bytes[0]);
+            }
+        }
+    }
+
+    if accum > 0 {
+        data.push((accum - 1) | 1 << 7);
+    }
+
+    Some(data)
+}
+
 fn main() -> anyhow::Result<()> {
-    let mut im = load("assets/calib.png")?;
+    //let mut im = load("assets/calib.png")?;
     //im.data[0] = Color16(0x7FFF);
-    save2("assets/calib.pim", &im)?;
+    //save2("assets/calib.pim", &im)?;
     //debug_save("assets/test1_debug.png", &im)?;
     //encode("assets/transparent.zbit", &im)?;
+    let font_image = load("assets/font_test.png")?;
+    let cell_width = font_image.width / COLS;
+    let cell_height = font_image.height / ROWS;
+    let mut border_top = cell_height as i32;
+    let mut border_bottom = cell_height as i32;
+
+    let mut codes: Vec<u32> = CHARS.chars().map(|c| c as u32).collect();
+    let mut char_map = HashMap::new();
+
+    for ((c, r), code) in (0..ROWS).flat_map(move |r| (0..COLS).map(move |c| (c, r))).zip(&codes) {
+        let top = (r * cell_height) as i32;
+        let bottom = ((r + 1) * cell_height) as i32;
+        let left = (c * cell_width) as i32;
+        let right = ((c + 1) * cell_width) as i32;
+
+        let mut x1 = right;
+        let mut x2 = left;
+        let mut y1 = bottom;
+        let mut y2 = top;
+        for y in top..bottom {
+            for x in left..right {
+                let col = font_image.data[(x + y * font_image.width as i32) as usize];
+                if !col.is_transparent() {
+                    x1 = min(x1, x);
+                    x2 = max(x2, x);
+                    y1 = min(y1, y);
+                    y2 = max(y2, y);
+                }
+            }
+        }
+
+        border_top = min(border_top, y1 - top);
+        border_bottom = min(border_bottom, bottom - 1 - y2);
+
+        char_map.insert(
+            *code,
+            CharEntry {
+                x: x1,
+                y: y1,
+                width: max(x2 - x1 + 1, 0),
+                height: max(y2 - y1 + 1, 0),
+                y_offset: y1 - top,
+            },
+        );
+    }
+    let line_height = cell_height as i32 - border_top - border_bottom + 1;
+    let char_count = codes.len() as u32;
+    println!("line height {}", line_height);
+
+    codes.sort();
+    let mut char_sequence = Vec::new();
+    let mut range_start = u32::MAX;
+    let mut range_end = u32::MAX;
+    for code in &codes {
+        if code.saturating_sub(range_start) == 1 || code.saturating_sub(range_end) == 1 {
+            range_end = *code;
+        } else {
+            if range_start != u32::MAX {
+                if range_end - range_start == 0 {
+                    char_sequence.push(CharSequenceEntry::Single(range_start));
+                } else {
+                    char_sequence.push(CharSequenceEntry::Range(range_start, range_end));
+                }
+            }
+            range_start = *code;
+            range_end = *code;
+        }
+    }
+    if range_start != u32::MAX {
+        if range_end - range_start == 0 {
+            char_sequence.push(CharSequenceEntry::Single(range_start));
+        } else {
+            char_sequence.push(CharSequenceEntry::Range(range_start, range_end));
+        }
+    }
+
+    let mut file = fs::File::create("assets/font.pfn")?;
+
+    file.write_all(&[FormatId::FontV1 as u8])?;
+    file.write_all(&char_count.to_le_bytes())?;
+    file.write_all(&(FALLBACK as u32).to_le_bytes())?;
+    file.write_all(&[line_height as u8])?;
+
+    for entry in char_sequence {
+        match entry {
+            CharSequenceEntry::Single(code) => {
+                file.write_all(&code.to_le_bytes())?;
+            }
+            CharSequenceEntry::Range(start_code, end_code) => {
+                file.write_all(&(start_code | RANGE_TAG).to_le_bytes())?;
+                file.write_all(&end_code.to_le_bytes())?;
+            }
+        }
+    }
+
+    for code in &codes {
+        let entry = &char_map[code];
+        file.write_all(&[0u8])?; //x offset
+        file.write_all(&(entry.y_offset as i8).to_le_bytes())?; // yoffset
+        if *code == 32 {
+            file.write_all(&(SPACE_WIDTH as i8 + 1).to_le_bytes())?; // space advance
+        } else {
+            file.write_all(&(entry.width as i8 + 1).to_le_bytes())?; // advance
+        }
+        file.write_all(&[entry.width as u8])?; // width
+        file.write_all(&[entry.height as u8])?; // height
+
+        if let Some(image_data) = encode_fragment(&font_image, entry.x, entry.y, entry.width, entry.height) {
+            file.write_all(&image_data)?;
+        }
+    }
+
+    file.flush()?;
+
     Ok(())
 }
