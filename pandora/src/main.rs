@@ -167,6 +167,8 @@ const FALLBACK: char = '\x7f';
 const ROWS: u32 = 6;
 const COLS: u32 = 16;
 const SPACE_WIDTH: i32 = 7;
+const LETTER_SPACE: i32 = 1;
+const SPACE_CODE: u32 = 32;
 
 struct CharEntry {
     x: i32,
@@ -274,10 +276,14 @@ fn main() -> anyhow::Result<()> {
         );
     }
     let line_height = cell_height as i32 - border_top - border_bottom + 1;
-    let char_count = codes.len() as u32;
     println!("line height {}", line_height);
 
-    codes.sort();
+    //codes.swap_remove()
+    codes.sort_unstable();
+    codes.dedup();
+    if let Ok(pos) = codes.binary_search(&SPACE_CODE) {
+        codes.remove(pos);
+    }
     let mut char_sequence = Vec::new();
     let mut range_start = u32::MAX;
     let mut range_end = u32::MAX;
@@ -304,13 +310,17 @@ fn main() -> anyhow::Result<()> {
         }
     }
 
+    println!("{:?}", char_sequence);
+
     let mut file = fs::File::create("assets/font.pfn")?;
 
     file.write_all(&[FormatId::FontV1 as u8])?;
-    file.write_all(&char_count.to_le_bytes())?;
     file.write_all(&(FALLBACK as u32).to_le_bytes())?;
     file.write_all(&[line_height as u8])?;
+    file.write_all(&(LETTER_SPACE as i8).to_le_bytes())?;
+    file.write_all(&[SPACE_WIDTH as u8])?;
 
+    file.write_all(&(char_sequence.len() as u32).to_le_bytes())?;
     for entry in char_sequence {
         match entry {
             CharSequenceEntry::Single(code) => {
@@ -327,11 +337,7 @@ fn main() -> anyhow::Result<()> {
         let entry = &char_map[code];
         file.write_all(&[0u8])?; //x offset
         file.write_all(&(entry.y_offset as i8).to_le_bytes())?; // yoffset
-        if *code == 32 {
-            file.write_all(&(SPACE_WIDTH as i8 + 1).to_le_bytes())?; // space advance
-        } else {
-            file.write_all(&(entry.width as i8 + 1).to_le_bytes())?; // advance
-        }
+        file.write_all(&(entry.width as i8).to_le_bytes())?; // advance
         file.write_all(&[entry.width as u8])?; // width
         file.write_all(&[entry.height as u8])?; // height
 
