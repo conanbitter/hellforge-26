@@ -12,6 +12,12 @@ impl Color {
     pub const TRANSPARENT: Color = Color(1 << 15);
     pub const BLACK: Color = Color(0);
     pub const WHITE: Color = Color::from_rgba(255, 255, 255, 255);
+    pub const RED: Color = Color::from_rgba(255, 0, 0, 255);
+    pub const GREEN: Color = Color::from_rgba(0, 255, 0, 255);
+    pub const BLUE: Color = Color::from_rgba(0, 0, 255, 255);
+    pub const CYAN: Color = Color::from_rgba(0, 255, 255, 255);
+    pub const MAGENTA: Color = Color::from_rgba(255, 0, 255, 255);
+    pub const YELLOW: Color = Color::from_rgba(255, 255, 0, 255);
     pub const SIGNATURE_BLUE: Color = Color::from_rgba(58, 90, 115, 255);
 
     pub(crate) const fn compose(r: u16, g: u16, b: u16) -> Color {

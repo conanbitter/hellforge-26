@@ -42,6 +42,11 @@ impl Image {
         file.read_exact(&mut buffer16)?;
         let height = u16::from_le_bytes(buffer16) as u32;
 
+        Self::read(file, width, height)
+    }
+
+    pub(crate) fn read(mut file: impl Read, width: u32, height: u32) -> anyhow::Result<Image> {
+        let mut buffer8 = [0u8; 1];
         let mut has_transparency = false;
 
         let data_size = (width * height) as usize;
@@ -275,8 +280,42 @@ impl Image {
 
         self.dirty = true;
     }
+
+    pub fn print_color(&mut self, font: &super::Font, x: i32, y: i32, text: &str, color: Color) {
+        let mut xc = x;
+        let mut yc = y;
+        let blit_options = BlitOptions {
+            tint: color,
+            ..Default::default()
+        };
+        for c in text.chars() {
+            match c {
+                ' ' => xc += font.space_width + font.letter_space,
+                '\n' => {
+                    yc += font.line_height;
+                    xc = x;
+                }
+                _ => {
+                    let glyph = font.glyphs.get(&c).unwrap_or_else(|| &font.glyphs[&font.fallback]);
+                    self.blit(
+                        &glyph.image,
+                        xc + glyph.x_offset,
+                        yc + glyph.y_offset,
+                        None,
+                        Some(blit_options),
+                    );
+                    xc += glyph.advance + font.letter_space;
+                }
+            }
+        }
+    }
+
+    pub fn print(&mut self, font: &super::Font, x: i32, y: i32, text: &str) {
+        self.print_color(font, x, y, text, Color::WHITE);
+    }
 }
 
+#[derive(Clone, Copy)]
 pub struct BlitOptions {
     pub tint: Color,
     pub flip_x: bool,

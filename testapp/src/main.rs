@@ -2,7 +2,7 @@
 
 use smol_str::SmolStr;
 
-use crate::pixanv::{BlitOptions, IRect, Image, InputButton};
+use crate::pixanv::{BlitOptions, Font, IRect, Image, InputButton};
 
 mod pixanv;
 
@@ -10,6 +10,7 @@ struct TestApp {
     dst_rect: IRect,
     src_rect: IRect,
     test_image: pixanv::Image,
+    test_font: Option<pixanv::Font>,
 }
 
 impl pixanv::Application for TestApp {
@@ -20,6 +21,7 @@ impl pixanv::Application for TestApp {
         self.dst_rect.width = self.test_image.width() as i32;
         self.dst_rect.height = self.test_image.height() as i32;
         self.src_rect = self.test_image.bounds();
+        self.test_font = Some(Font::load("assets/font.pfn").unwrap());
     }
 
     fn update(&mut self, _dt: f32, ctx: &mut pixanv::AppContext) {
@@ -94,6 +96,19 @@ impl pixanv::Application for TestApp {
             Some(self.src_rect),
             Some(opt),
         );*/
+        ctx.frame().print(
+            self.test_font.as_ref().unwrap(),
+            10,
+            250,
+            "Hello, world!\nThis is a next line.",
+        );
+        ctx.frame().print_color(
+            self.test_font.as_ref().unwrap(),
+            10,
+            300,
+            "This is a colored text",
+            pixanv::Color::YELLOW,
+        );
     }
 
     fn button_down(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {
@@ -118,6 +133,7 @@ fn main() {
         dst_rect: Default::default(),
         src_rect: Default::default(),
         test_image: Default::default(),
+        test_font: None,
     };
 
     pixanv::AppWindow::run(config, app);

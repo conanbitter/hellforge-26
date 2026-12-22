@@ -166,7 +166,7 @@ const CHARS: &str =
 const FALLBACK: char = '\x7f';
 const ROWS: u32 = 6;
 const COLS: u32 = 16;
-const SPACE_WIDTH: i32 = 7;
+const SPACE_WIDTH: i32 = 6;
 const LETTER_SPACE: i32 = 1;
 const SPACE_CODE: u32 = 32;
 
@@ -230,7 +230,7 @@ fn main() -> anyhow::Result<()> {
     //save2("assets/calib.pim", &im)?;
     //debug_save("assets/test1_debug.png", &im)?;
     //encode("assets/transparent.zbit", &im)?;
-    let font_image = load("assets/font_test.png")?;
+    let font_image = load("assets/font.png")?;
     let cell_width = font_image.width / COLS;
     let cell_height = font_image.height / ROWS;
     let mut border_top = cell_height as i32;
@@ -275,7 +275,7 @@ fn main() -> anyhow::Result<()> {
             },
         );
     }
-    let line_height = cell_height as i32 - border_top - border_bottom + 1;
+    let line_height = cell_height as i32 - border_top - border_bottom;
     println!("line height {}", line_height);
 
     //codes.swap_remove()
