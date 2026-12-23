@@ -93,47 +93,55 @@ fn save(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()> 
 
 const MAX_TRANSP_COUNT8: u8 = 1 << 7;
 
-fn save2(filename: impl AsRef<Path>, image: &PandoraImage) -> anyhow::Result<()> {
+fn save2(filename: impl AsRef<Path>, image: &PandoraImage, rle: bool, deflate: bool) -> anyhow::Result<()> {
     let mut file = fs::File::create(filename)?;
 
-    // RLE_ZERO compression
-    let mut data: Vec<u8> = vec![];
-    let mut accum = 0u8;
-    for pixel in &image.data {
-        if pixel.is_transparent() {
-            if accum < MAX_TRANSP_COUNT8 {
-                accum += 1;
+    let mut image_data = if rle {
+        // RLE_ZERO compression
+        let mut data: Vec<u8> = vec![];
+        let mut accum = 0u8;
+        for pixel in &image.data {
+            if pixel.is_transparent() {
+                if accum < MAX_TRANSP_COUNT8 {
+                    accum += 1;
+                } else {
+                    data.push((accum - 1) | 1 << 7);
+                    accum = 1;
+                }
             } else {
-                data.push((accum - 1) | 1 << 7);
-                accum = 1;
+                if accum > 0 {
+                    data.push((accum - 1) | 1 << 7);
+                    accum = 0;
+                }
+                let bytes = pixel.0.to_le_bytes();
+                data.push(bytes[1]);
+                data.push(bytes[0]);
             }
-        } else {
-            if accum > 0 {
-                data.push((accum - 1) | 1 << 7);
-                accum = 0;
-            }
-            let bytes = pixel.0.to_le_bytes();
-            data.push(bytes[1]);
-            data.push(bytes[0]);
         }
-    }
-    if accum > 0 {
-        data.push((accum - 1) | 1 << 7);
-    }
+        if accum > 0 {
+            data.push((accum - 1) | 1 << 7);
+        }
+        data
+    } else {
+        image.data.iter().flat_map(|c| u16::to_le_bytes(c.0)).collect()
+    };
 
     // Header
     file.write_all(&[FormatId::ImageV1 as u8])?;
     file.write_all(&(image.width as u16).to_le_bytes())?;
     file.write_all(&(image.height as u16).to_le_bytes())?;
 
+    if deflate {
+        image_data = compress_prepend_size(&image_data);
+    }
     //let compressed: Vec<u8> = compress_prepend_size(&data);
 
     // Data
     //for entry in compressed {
     //    file.write_all(&[entry])?;
     //}
-    file.write_all(&data)?;
-    println!("size {} first:{}", data.len(), image.data[0].0);
+    file.write_all(&image_data)?;
+    //println!("size {} first:{}", data.len(), image.data[0].0);
     //file.write_all(&compressed)?;
 
     file.flush()?;
@@ -225,11 +233,12 @@ fn encode_fragment(image: &PandoraImage, x: i32, y: i32, width: i32, height: i32
 }
 
 fn main() -> anyhow::Result<()> {
-    //let mut im = load("assets/calib.png")?;
+    let mut im = load("assets/font.png")?;
     //im.data[0] = Color16(0x7FFF);
-    //save2("assets/calib.pim", &im)?;
+    save2("assets/font_test_norle_nodef.pim", &im, false, false)?;
     //debug_save("assets/test1_debug.png", &im)?;
     //encode("assets/transparent.zbit", &im)?;
+    /*
     let font_image = load("assets/font.png")?;
     let cell_width = font_image.width / COLS;
     let cell_height = font_image.height / ROWS;
@@ -347,6 +356,7 @@ fn main() -> anyhow::Result<()> {
     }
 
     file.flush()?;
+    */
 
     Ok(())
 }
