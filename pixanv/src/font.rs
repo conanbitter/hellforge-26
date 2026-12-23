@@ -2,7 +2,7 @@ use std::{collections::HashMap, fs, io::Read, path::Path};
 
 use anyhow::{Context, bail};
 
-use crate::pixanv::Image;
+use crate::Image;
 
 pub(crate) struct FontGlyph {
     pub(crate) image: super::Image,

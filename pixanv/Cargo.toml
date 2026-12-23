@@ -1,0 +1,17 @@
+[package]
+name = "pixanv"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rfd = "0.18.0"
+winit = "0.30.13"
+zerocopy = { version = "0.8.66", features = ["derive"] }
+pastey = "0.2.3"
+smol_str = "0.3.7"
+anyhow = "1.0.105"
+futures = "0.3.34"
+glow = "0.18.0"
+glutin = "0.32.3"
+glutin-winit = "0.5.0"
+raw-window-handle = "0.6.2"

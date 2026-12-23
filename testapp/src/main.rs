@@ -2,9 +2,7 @@
 
 use smol_str::SmolStr;
 
-use crate::pixanv::{BlitOptions, Font, IRect, Image, InputButton};
-
-mod pixanv;
+use pixanv::{BlitOptions, Font, IRect, Image, InputButton};
 
 struct TestApp {
     dst_rect: IRect,

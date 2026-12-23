@@ -9,6 +9,6 @@ mod input;
 pub use appwindow::{AppConfig, AppContext, AppWindow, Application};
 pub use color::Color;
 pub use font::Font;
-pub use geometry::IRect;
+pub use geometry::{FRect, IRect};
 pub use image::{BlitOptions, Image};
 pub use input::InputButton;
