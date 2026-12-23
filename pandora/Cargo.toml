@@ -6,5 +6,9 @@ edition = "2024"
 [dependencies]
 anyhow = "1.0.105"
 bitcode = "0.6.9"
+flate2 = { version = "1.1.11", features = [
+    "zlib-rs",
+    "runtime_detection",
+], default-features = false }
 image = "0.25.10"
 lz4_flex = "0.14.2"

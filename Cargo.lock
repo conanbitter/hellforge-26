@@ -1605,6 +1605,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bitcode",
+ "flate2",
  "image",
  "lz4_flex",
 ]

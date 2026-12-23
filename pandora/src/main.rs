@@ -1,3 +1,4 @@
+use flate2::{Compression, write::ZlibEncoder};
 use image::{ImageReader, RgbaImage};
 use lz4_flex::compress_prepend_size;
 
@@ -132,7 +133,10 @@ fn save2(filename: impl AsRef<Path>, image: &PandoraImage, rle: bool, deflate: b
     file.write_all(&(image.height as u16).to_le_bytes())?;
 
     if deflate {
-        image_data = compress_prepend_size(&image_data);
+        //image_data = compress_prepend_size(&image_data);
+        let mut e = ZlibEncoder::new(Vec::new(), Compression::best());
+        e.write_all(&image_data)?;
+        image_data = e.flush_finish()?;
     }
     //let compressed: Vec<u8> = compress_prepend_size(&data);
 
@@ -233,9 +237,9 @@ fn encode_fragment(image: &PandoraImage, x: i32, y: i32, width: i32, height: i32
 }
 
 fn main() -> anyhow::Result<()> {
-    let mut im = load("assets/font.png")?;
+    let mut im = load("assets/transparent.png")?;
     //im.data[0] = Color16(0x7FFF);
-    save2("assets/font_test_norle_nodef.pim", &im, false, false)?;
+    save2("assets/compr_test_norle_zlib.pim", &im, false, true)?;
     //debug_save("assets/test1_debug.png", &im)?;
     //encode("assets/transparent.zbit", &im)?;
     /*
