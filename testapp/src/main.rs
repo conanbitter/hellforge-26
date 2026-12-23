@@ -13,7 +13,7 @@ struct TestApp {
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, _ctx: &mut pixanv::AppContext) {
-        self.test_image = Image::load("assets/test1.pim").unwrap();
+        self.test_image = Image::load("assets/bunny1.pim").unwrap();
         self.dst_rect.x = 10;
         self.dst_rect.y = 10;
         self.dst_rect.width = self.test_image.width() as i32;

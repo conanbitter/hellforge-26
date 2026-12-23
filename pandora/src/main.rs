@@ -237,9 +237,9 @@ fn encode_fragment(image: &PandoraImage, x: i32, y: i32, width: i32, height: i32
 }
 
 fn main() -> anyhow::Result<()> {
-    let mut im = load("assets/transparent.png")?;
+    let mut im = load("assets/bunny7.png")?;
     //im.data[0] = Color16(0x7FFF);
-    save2("assets/compr_test_norle_zlib.pim", &im, false, true)?;
+    save2("assets/bunny7.pim", &im, true, false)?;
     //debug_save("assets/test1_debug.png", &im)?;
     //encode("assets/transparent.zbit", &im)?;
     /*
