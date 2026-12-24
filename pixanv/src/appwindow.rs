@@ -1,10 +1,12 @@
+use std::time::Instant;
+
 use rfd::{AsyncMessageDialog, MessageButtons, MessageLevel};
 use winit::{
     application::ApplicationHandler,
     dpi::{PhysicalPosition, PhysicalSize},
     event::WindowEvent,
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
-    window::{Window, WindowId},
+    window::{Fullscreen, Window, WindowId},
 };
 
 use super::{
@@ -26,6 +28,8 @@ pub struct AppConfig {
     pub integer_scaling: bool,
     pub title: String,
     pub border_color: Color,
+    pub vsync: bool,
+    pub fullscreen: bool,
 }
 
 pub struct AppContext {
@@ -35,6 +39,7 @@ pub struct AppContext {
     integer_scaling: bool,
     viewport: IRect,
     buttons: Vec<bool>,
+    event_proxy: EventLoopProxy<UserEvent>,
 }
 
 enum AppState {
@@ -45,7 +50,7 @@ enum AppState {
 
 pub trait Application {
     fn load(&mut self, _ctx: &mut AppContext) {}
-    fn update(&mut self, _dt: f32, _ctx: &mut AppContext) {}
+    fn update(&mut self, _dt: f64, _ctx: &mut AppContext) {}
     fn draw(&mut self, _ctx: &mut AppContext) {}
     fn button_down(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
     fn button_up(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
@@ -57,6 +62,7 @@ pub struct AppWindow<A: Application> {
     window_width: u32,
     window_height: u32,
     app: A,
+    last_time: Instant,
 }
 
 impl Default for AppConfig {
@@ -68,6 +74,8 @@ impl Default for AppConfig {
             integer_scaling: true,
             title: String::from("Pixel Anvil"),
             border_color: Color::SIGNATURE_BLUE,
+            vsync: true,
+            fullscreen: false,
         }
     }
 }
@@ -114,6 +122,27 @@ impl AppContext {
     pub fn is_button_down(&self, btn: InputButton) -> bool {
         self.buttons[btn as usize]
     }
+
+    pub fn is_fullscreen(&self) -> bool {
+        self.window.fullscreen().is_some()
+    }
+
+    pub fn set_fullscreen(&self, fs: bool) {
+        self.window
+            .set_fullscreen(if fs { Some(Fullscreen::Borderless(None)) } else { None });
+    }
+
+    pub fn toggle_fullscreen(&self) {
+        let next = match self.window.fullscreen() {
+            Some(_) => None,
+            None => Some(Fullscreen::Borderless(None)),
+        };
+        self.window.set_fullscreen(next);
+    }
+
+    pub fn request_exit(&self) {
+        let _ = self.event_proxy.send_event(UserEvent::ExitRequested);
+    }
 }
 
 impl<A: Application> AppWindow<A> {
@@ -133,6 +162,7 @@ impl<A: Application> AppWindow<A> {
             window_width: 0,
             window_height: 0,
             app,
+            last_time: Instant::now(),
         };
 
         match event_loop.run_app(&mut app) {
@@ -150,7 +180,7 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
             return;
         };
 
-        let mut app_data = match new_window(event_loop, config) {
+        let mut app_data = match new_window(event_loop, config, &self.proxy) {
             Ok(res) => res,
             Err(err) => {
                 error_message(&err.to_string(), Some(&self.proxy));
@@ -168,6 +198,8 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         app_data.window.request_redraw();
 
         self.app.load(&mut app_data);
+
+        self.last_time = Instant::now();
 
         self.state = AppState::Ready(Box::new(app_data));
         self.window_width = size.width;
@@ -202,8 +234,9 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
             }
 
             WindowEvent::RedrawRequested => {
-                self.app.update(0.0, state);
+                self.app.update(self.last_time.elapsed().as_secs_f64(), state);
                 self.app.draw(state);
+                self.last_time = Instant::now();
                 if let Err(err) = state.render() {
                     error_message(&err.to_string(), Some(&self.proxy));
                 };
@@ -265,17 +298,25 @@ fn error_message(message: &str, proxy: Option<&EventLoopProxy<UserEvent>>) {
     });
 }
 
-fn new_window(event_loop: &ActiveEventLoop, config: &AppConfig) -> anyhow::Result<AppContext> {
+fn new_window(
+    event_loop: &ActiveEventLoop,
+    config: &AppConfig,
+    proxy: &EventLoopProxy<UserEvent>,
+) -> anyhow::Result<AppContext> {
     let window_width = (config.width * config.initial_scale) as i32;
     let window_height = (config.height * config.initial_scale) as i32;
     let frame_width = config.width;
     let frame_height = config.height;
 
-    let attributes = Window::default_attributes()
+    let mut attributes = Window::default_attributes()
         .with_title(&config.title)
         .with_inner_size(PhysicalSize::new(window_width, window_height))
         .with_min_inner_size(PhysicalSize::new(frame_width, frame_height))
         .with_visible(false); // window is hidden until first frame rendered
+
+    if config.fullscreen {
+        attributes = attributes.with_fullscreen(Some(Fullscreen::Borderless(None)));
+    }
 
     let (window, graphics) = Graphics::new(attributes, event_loop, config.width, config.height, config.border_color)?;
 
@@ -310,5 +351,6 @@ fn new_window(event_loop: &ActiveEventLoop, config: &AppConfig) -> anyhow::Resul
             height: window_height,
         },
         buttons: vec![false; InputButton::BUTTON_COUNT],
+        event_proxy: proxy.clone(),
     })
 }

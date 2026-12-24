@@ -1,28 +1,36 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::time::{Duration, Instant};
+
 use smol_str::SmolStr;
 
 use pixanv::{BlitOptions, Font, IRect, Image, InputButton};
+
+const FPS_PERIOD: Duration = Duration::from_millis(500);
 
 struct TestApp {
     dst_rect: IRect,
     src_rect: IRect,
     test_image: pixanv::Image,
     test_font: Option<pixanv::Font>,
+    frame_count: u64,
+    fps_time: Instant,
+    fps: u64,
 }
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, _ctx: &mut pixanv::AppContext) {
-        self.test_image = Image::load("assets/bunny1.pim").unwrap();
+        self.test_image = Image::load("assets/bunny7.pim").unwrap();
         self.dst_rect.x = 10;
         self.dst_rect.y = 10;
         self.dst_rect.width = self.test_image.width() as i32;
         self.dst_rect.height = self.test_image.height() as i32;
         self.src_rect = self.test_image.bounds();
         self.test_font = Some(Font::load("assets/font.pfn").unwrap());
+        self.fps_time = Instant::now();
     }
 
-    fn update(&mut self, _dt: f32, ctx: &mut pixanv::AppContext) {
+    fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) {
         if ctx.is_button_down(InputButton::KbArrowRight) {
             self.dst_rect.x += 1;
         }
@@ -94,6 +102,8 @@ impl pixanv::Application for TestApp {
             Some(self.src_rect),
             Some(opt),
         );*/
+        ctx.frame()
+            .print(self.test_font.as_ref().unwrap(), 10, 10, &format!("FPS: {}", self.fps));
         ctx.frame().print(
             self.test_font.as_ref().unwrap(),
             10,
@@ -107,10 +117,28 @@ impl pixanv::Application for TestApp {
             "This is a colored text",
             pixanv::Color::YELLOW,
         );
+
+        self.frame_count += 1;
+        if self.fps_time.elapsed() > FPS_PERIOD {
+            if self.frame_count == 0 {
+                self.fps = 0;
+            } else {
+                self.fps = (self.frame_count as f64 / self.fps_time.elapsed().as_secs_f64()).round() as u64;
+            }
+            self.frame_count = 0;
+            self.fps_time = Instant::now();
+        }
     }
 
-    fn button_down(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {
+    fn button_down(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {
         //println!("btn down \"{}\"", SmolStr::from(btn));
+        match btn {
+            InputButton::KbEscape => ctx.request_exit(),
+            InputButton::KbEnter if ctx.is_button_down(InputButton::KbAltLeft) => {
+                ctx.toggle_fullscreen();
+            }
+            _ => {}
+        }
     }
 
     fn button_up(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {
@@ -124,6 +152,7 @@ fn main() {
         height: 360,
         initial_scale: 2,
         title: String::from("Test App"),
+        fullscreen: false,
         ..Default::default()
     };
 
@@ -132,6 +161,9 @@ fn main() {
         src_rect: Default::default(),
         test_image: Default::default(),
         test_font: None,
+        frame_count: 0,
+        fps_time: Instant::now(),
+        fps: 0,
     };
 
     pixanv::AppWindow::run(config, app);
