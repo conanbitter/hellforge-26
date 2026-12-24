@@ -143,6 +143,19 @@ impl AppContext {
     pub fn request_exit(&self) {
         let _ = self.event_proxy.send_event(UserEvent::ExitRequested);
     }
+
+    #[inline]
+    pub fn vsync(&self) -> bool {
+        self.graphics.vsync()
+    }
+
+    pub fn set_vsync(&mut self, vsync: bool) {
+        self.graphics.set_vsync(vsync);
+    }
+
+    pub fn toggle_vsync(&mut self) {
+        self.graphics.toggle_vsync();
+    }
 }
 
 impl<A: Application> AppWindow<A> {
@@ -318,7 +331,14 @@ fn new_window(
         attributes = attributes.with_fullscreen(Some(Fullscreen::Borderless(None)));
     }
 
-    let (window, graphics) = Graphics::new(attributes, event_loop, config.width, config.height, config.border_color)?;
+    let (window, graphics) = Graphics::new(
+        attributes,
+        event_loop,
+        config.width,
+        config.height,
+        config.border_color,
+        config.vsync,
+    )?;
 
     // Center window
     let target_monitor = window.current_monitor().or_else(|| window.available_monitors().next());

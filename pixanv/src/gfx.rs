@@ -25,6 +25,7 @@ pub struct Graphics {
     program: glow::Program,
     frame: glow::NativeTexture,
     rect_loc: glow::NativeUniformLocation,
+    vsync: bool,
 }
 
 impl Graphics {
@@ -34,6 +35,7 @@ impl Graphics {
         frame_width: u32,
         frame_height: u32,
         border_color: Color,
+        vsync: bool,
     ) -> anyhow::Result<(Window, Graphics)> {
         let template = ConfigTemplateBuilder::new();
         let display_builder = DisplayBuilder::new().with_window_attributes(Some(window_attributes));
@@ -68,7 +70,11 @@ impl Graphics {
 
         let context = not_current_context.make_current(&surface)?;
 
-        let _ = surface.set_swap_interval(&context, SwapInterval::Wait(NonZeroU32::new(1).unwrap()));
+        if vsync {
+            let _ = surface.set_swap_interval(&context, SwapInterval::Wait(NonZeroU32::new(1).unwrap()));
+        } else {
+            let _ = surface.set_swap_interval(&context, SwapInterval::DontWait);
+        }
 
         let gl = unsafe { glow::Context::from_loader_function_cstr(|s| gl_display.get_proc_address(s) as *const _) };
 
@@ -119,6 +125,7 @@ impl Graphics {
                 program,
                 frame,
                 rect_loc,
+                vsync,
             },
         ))
     }
@@ -173,6 +180,27 @@ impl Graphics {
     pub fn present(&self) -> anyhow::Result<()> {
         self.surface.swap_buffers(&self.context)?;
         Ok(())
+    }
+
+    #[inline]
+    pub fn vsync(&self) -> bool {
+        self.vsync
+    }
+
+    pub fn set_vsync(&mut self, vsync: bool) {
+        let _ = self.surface.set_swap_interval(
+            &self.context,
+            if vsync {
+                SwapInterval::Wait(NonZeroU32::new(1).unwrap())
+            } else {
+                SwapInterval::DontWait
+            },
+        );
+        self.vsync = vsync;
+    }
+
+    pub fn toggle_vsync(&mut self) {
+        self.set_vsync(!self.vsync);
     }
 }
 

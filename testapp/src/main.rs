@@ -137,6 +137,7 @@ impl pixanv::Application for TestApp {
             InputButton::KbEnter if ctx.is_button_down(InputButton::KbAltLeft) => {
                 ctx.toggle_fullscreen();
             }
+            InputButton::KbKeyV => ctx.toggle_vsync(),
             _ => {}
         }
     }
@@ -153,6 +154,7 @@ fn main() {
         initial_scale: 2,
         title: String::from("Test App"),
         fullscreen: false,
+        vsync: true,
         ..Default::default()
     };
 
