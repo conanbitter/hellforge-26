@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rfd::{AsyncMessageDialog, MessageButtons, MessageLevel};
 use winit::{
@@ -30,6 +30,7 @@ pub struct AppConfig {
     pub border_color: Color,
     pub vsync: bool,
     pub fullscreen: bool,
+    pub tickrate: f64,
 }
 
 pub struct AppContext {
@@ -51,7 +52,7 @@ enum AppState {
 pub trait Application {
     fn load(&mut self, _ctx: &mut AppContext) {}
     fn update(&mut self, _dt: f64, _ctx: &mut AppContext) {}
-    fn draw(&mut self, _ctx: &mut AppContext) {}
+    fn draw(&mut self, _a: f64, _ctx: &mut AppContext) {}
     fn button_down(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
     fn button_up(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
 }
@@ -63,6 +64,9 @@ pub struct AppWindow<A: Application> {
     window_height: u32,
     app: A,
     last_time: Instant,
+    float_dt: f64,
+    time_dt: Duration,
+    time_acc: Duration,
 }
 
 impl Default for AppConfig {
@@ -76,6 +80,7 @@ impl Default for AppConfig {
             border_color: Color::SIGNATURE_BLUE,
             vsync: true,
             fullscreen: false,
+            tickrate: 1.0 / 60.0,
         }
     }
 }
@@ -170,12 +175,15 @@ impl<A: Application> AppWindow<A> {
         event_loop.set_control_flow(ControlFlow::Poll);
 
         let mut app = AppWindow {
+            float_dt: config.tickrate,
+            last_time: Instant::now(),
+            time_dt: Duration::from_secs_f64(config.tickrate),
+            time_acc: Duration::ZERO,
             state: AppState::Config(config),
             proxy: event_loop.create_proxy(),
             window_width: 0,
             window_height: 0,
             app,
-            last_time: Instant::now(),
         };
 
         match event_loop.run_app(&mut app) {
@@ -247,9 +255,8 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
             }
 
             WindowEvent::RedrawRequested => {
-                self.app.update(self.last_time.elapsed().as_secs_f64(), state);
-                self.app.draw(state);
-                self.last_time = Instant::now();
+                let alpha = self.time_acc.as_secs_f64() / self.float_dt;
+                self.app.draw(alpha, state);
                 if let Err(err) = state.render() {
                     error_message(&err.to_string(), Some(&self.proxy));
                 };
@@ -283,6 +290,25 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
 
             _ => (),
         }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        let AppState::Ready(state) = &mut self.state else {
+            return;
+        };
+
+        let now = Instant::now();
+        self.time_acc += now
+            .saturating_duration_since(self.last_time)
+            .min(Duration::from_millis(250));
+        self.last_time = now;
+
+        while self.time_acc > self.time_dt {
+            self.app.update(self.float_dt, state);
+            self.time_acc -= self.time_dt;
+        }
+
+        state.window.request_redraw();
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {

@@ -84,7 +84,7 @@ impl pixanv::Application for TestApp {
         }
     }
 
-    fn draw(&mut self, ctx: &mut pixanv::AppContext) {
+    fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) {
         //ctx.frame().put_pixel(self.x, self.y, pixanv::Color::WHITE);
         ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
         let opt = BlitOptions {
