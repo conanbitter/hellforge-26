@@ -2,6 +2,13 @@ use pastey::paste;
 use smol_str::SmolStr;
 use winit::keyboard::KeyCode;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum InputAxis {
+    MouseX,
+    MouseY,
+}
+
 macro_rules! extended_input_enum {
     (
         keys { $($key:ident),* $(,)? }

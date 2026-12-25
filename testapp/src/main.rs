@@ -4,15 +4,16 @@ use std::time::{Duration, Instant};
 
 use smol_str::SmolStr;
 
-use pixanv::{BlitOptions, Font, IRect, Image, InputButton};
+use pixanv::{BlitOptions, Font, IRect, Image, InputAxis, InputButton};
 
 const FPS_PERIOD: Duration = Duration::from_millis(500);
 
 struct TestApp {
     dst_rect: IRect,
     src_rect: IRect,
-    test_image: pixanv::Image,
-    test_font: Option<pixanv::Font>,
+    test_image: Image,
+    cursor_image: Image,
+    test_font: Option<Font>,
     frame_count: u64,
     fps_time: Instant,
     fps: u64,
@@ -20,7 +21,8 @@ struct TestApp {
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, _ctx: &mut pixanv::AppContext) {
-        self.test_image = Image::load("assets/bunny7.pim").unwrap();
+        self.test_image = Image::load("assets/bunny1.pim").unwrap();
+        self.cursor_image = Image::load("assets/cursor.pim").unwrap();
         self.dst_rect.x = 10;
         self.dst_rect.y = 10;
         self.dst_rect.width = self.test_image.width() as i32;
@@ -118,6 +120,10 @@ impl pixanv::Application for TestApp {
             pixanv::Color::YELLOW,
         );
 
+        let mx = ctx.get_axis_pos(InputAxis::MouseX) as i32;
+        let my = ctx.get_axis_pos(InputAxis::MouseY) as i32;
+        ctx.frame().blit(&self.cursor_image, mx, my, None, None);
+
         self.frame_count += 1;
         if self.fps_time.elapsed() > FPS_PERIOD {
             if self.frame_count == 0 {
@@ -131,7 +137,7 @@ impl pixanv::Application for TestApp {
     }
 
     fn button_down(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {
-        //println!("btn down \"{}\"", SmolStr::from(btn));
+        println!("btn down \"{}\"", SmolStr::from(btn));
         match btn {
             InputButton::KbEscape => ctx.request_exit(),
             InputButton::KbEnter if ctx.is_button_down(InputButton::KbAltLeft) => {
@@ -142,8 +148,12 @@ impl pixanv::Application for TestApp {
         }
     }
 
-    fn button_up(&mut self, btn: InputButton, _ctx: &mut pixanv::AppContext) {
-        //println!("btn up \"{}\"", SmolStr::from(btn));
+    fn button_up(&mut self, _btn: InputButton, _ctx: &mut pixanv::AppContext) {
+        println!("btn up \"{}\"", SmolStr::from(_btn));
+    }
+
+    fn axis_move(&mut self, _axis: InputAxis, _pos: f64, _dist: f64, _ctx: &mut pixanv::AppContext) {
+        //println!("{:?} {} {}", _axis, _pos, _dist);
     }
 }
 
@@ -162,6 +172,7 @@ fn main() {
         dst_rect: Default::default(),
         src_rect: Default::default(),
         test_image: Default::default(),
+        cursor_image: Default::default(),
         test_font: None,
         frame_count: 0,
         fps_time: Instant::now(),

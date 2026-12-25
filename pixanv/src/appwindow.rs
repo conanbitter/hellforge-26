@@ -4,17 +4,17 @@ use rfd::{AsyncMessageDialog, MessageButtons, MessageLevel};
 use winit::{
     application::ApplicationHandler,
     dpi::{PhysicalPosition, PhysicalSize},
-    event::WindowEvent,
+    event::{MouseScrollDelta, TouchPhase, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
     window::{Fullscreen, Window, WindowId},
 };
 
 use super::{
     color::Color,
-    geometry::{IRect, adjust_frame},
+    geometry::{EPSILON, IRect, adjust_frame},
     gfx::Graphics,
     image::Image,
-    input::InputButton,
+    input::{InputAxis, InputButton},
 };
 
 enum UserEvent {
@@ -41,6 +41,8 @@ pub struct AppContext {
     viewport: IRect,
     buttons: Vec<bool>,
     event_proxy: EventLoopProxy<UserEvent>,
+    mouse_x: f64,
+    mouse_y: f64,
 }
 
 enum AppState {
@@ -55,6 +57,7 @@ pub trait Application {
     fn draw(&mut self, _a: f64, _ctx: &mut AppContext) {}
     fn button_down(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
     fn button_up(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
+    fn axis_move(&mut self, _axis: InputAxis, _pos: f64, _dist: f64, _ctx: &mut AppContext) {}
 }
 
 pub struct AppWindow<A: Application> {
@@ -126,6 +129,13 @@ impl AppContext {
     #[inline]
     pub fn is_button_down(&self, btn: InputButton) -> bool {
         self.buttons[btn as usize]
+    }
+
+    pub fn get_axis_pos(&self, axis: InputAxis) -> f64 {
+        match axis {
+            InputAxis::MouseX => self.mouse_x,
+            InputAxis::MouseY => self.mouse_y,
+        }
     }
 
     pub fn is_fullscreen(&self) -> bool {
@@ -262,8 +272,70 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
                 };
             }
 
-            WindowEvent::MouseInput { state, button, .. } => {
-                println!("button:{:?} {:?}", button, state);
+            WindowEvent::MouseInput {
+                state: mouse_state,
+                button,
+                ..
+            } => {
+                let input = match button {
+                    winit::event::MouseButton::Left => InputButton::MouseLeft,
+                    winit::event::MouseButton::Right => InputButton::MouseRight,
+                    winit::event::MouseButton::Middle => InputButton::MouseMiddle,
+                    winit::event::MouseButton::Back => InputButton::MouseBack,
+                    winit::event::MouseButton::Forward => InputButton::MouseForward,
+                    winit::event::MouseButton::Other(_) => return,
+                };
+                match mouse_state {
+                    winit::event::ElementState::Pressed => self.app.button_down(input, state),
+                    winit::event::ElementState::Released => self.app.button_up(input, state),
+                }
+            }
+
+            WindowEvent::CursorMoved { position, .. } => {
+                let new_x =
+                    (position.x - state.viewport.x as f64) * state.frame.width() as f64 / state.viewport.width as f64;
+                let new_y =
+                    (position.y - state.viewport.y as f64) * state.frame.height() as f64 / state.viewport.height as f64;
+
+                let dist_x = new_x - state.mouse_x;
+                let dist_y = new_y - state.mouse_y;
+
+                if dist_x.abs() > EPSILON {
+                    self.app.axis_move(InputAxis::MouseX, new_x, dist_x, state);
+                }
+                if dist_y.abs() > EPSILON {
+                    self.app.axis_move(InputAxis::MouseY, new_y, dist_y, state);
+                }
+
+                state.mouse_x = new_x;
+                state.mouse_y = new_y;
+            }
+
+            WindowEvent::MouseWheel { delta, phase, .. } => {
+                if phase == TouchPhase::Moved {
+                    let (x, y) = match delta {
+                        MouseScrollDelta::LineDelta(x, y) => (x as f64, y as f64),
+                        MouseScrollDelta::PixelDelta(PhysicalPosition { x, y }) => (x, y),
+                    };
+                    if x.abs() > EPSILON {
+                        if x > 0.0 {
+                            self.app.button_down(InputButton::WheelRight, state);
+                            self.app.button_up(InputButton::WheelRight, state);
+                        } else {
+                            self.app.button_down(InputButton::WheelLeft, state);
+                            self.app.button_up(InputButton::WheelLeft, state);
+                        }
+                    }
+                    if y.abs() > EPSILON {
+                        if y > 0.0 {
+                            self.app.button_down(InputButton::WheelUp, state);
+                            self.app.button_up(InputButton::WheelUp, state);
+                        } else {
+                            self.app.button_down(InputButton::WheelDown, state);
+                            self.app.button_up(InputButton::WheelDown, state);
+                        }
+                    }
+                }
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
@@ -398,5 +470,7 @@ fn new_window(
         },
         buttons: vec![false; InputButton::BUTTON_COUNT],
         event_proxy: proxy.clone(),
+        mouse_x: 0.0,
+        mouse_y: 0.0,
     })
 }

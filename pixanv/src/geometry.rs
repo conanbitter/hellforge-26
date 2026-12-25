@@ -1,5 +1,7 @@
 use std::cmp::{max, min};
 
+pub const EPSILON: f64 = 1e-10;
+
 #[derive(Clone, Copy, Default, Debug)]
 pub struct IRect {
     pub x: i32,
