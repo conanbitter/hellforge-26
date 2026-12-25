@@ -2,11 +2,18 @@ use pastey::paste;
 use smol_str::SmolStr;
 use winit::keyboard::KeyCode;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum InputAxis {
     MouseX,
     MouseY,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CursorMode {
+    Normal,
+    Hidden,
+    Sticky,
 }
 
 macro_rules! extended_input_enum {

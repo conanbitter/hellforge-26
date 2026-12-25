@@ -4,9 +4,9 @@ use rfd::{AsyncMessageDialog, MessageButtons, MessageLevel};
 use winit::{
     application::ApplicationHandler,
     dpi::{PhysicalPosition, PhysicalSize},
-    event::{MouseScrollDelta, TouchPhase, WindowEvent},
+    event::{DeviceEvent, MouseScrollDelta, TouchPhase, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy},
-    window::{Fullscreen, Window, WindowId},
+    window::{CursorGrabMode, Fullscreen, Window, WindowId},
 };
 
 use super::{
@@ -14,7 +14,7 @@ use super::{
     geometry::{EPSILON, IRect, adjust_frame},
     gfx::Graphics,
     image::Image,
-    input::{InputAxis, InputButton},
+    input::{CursorMode, InputAxis, InputButton},
 };
 
 enum UserEvent {
@@ -43,6 +43,7 @@ pub struct AppContext {
     event_proxy: EventLoopProxy<UserEvent>,
     mouse_x: f64,
     mouse_y: f64,
+    cursor_mode: CursorMode,
 }
 
 enum AppState {
@@ -170,6 +171,32 @@ impl AppContext {
 
     pub fn toggle_vsync(&mut self) {
         self.graphics.toggle_vsync();
+    }
+
+    pub fn set_cursor_mode(&mut self, mode: CursorMode) {
+        self.cursor_mode = mode;
+        match mode {
+            CursorMode::Normal => {
+                let _ = self.window.set_cursor_grab(CursorGrabMode::None);
+                self.window.set_cursor_visible(true);
+            }
+            CursorMode::Hidden => {
+                let _ = self.window.set_cursor_grab(CursorGrabMode::None);
+                self.window.set_cursor_visible(false);
+            }
+            CursorMode::Sticky => {
+                let _ = self
+                    .window
+                    .set_cursor_grab(CursorGrabMode::Locked)
+                    .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined));
+                //self.window.set_cursor_visible(true);
+            }
+        }
+    }
+
+    #[inline]
+    pub fn get_cursor_mode(&self) -> CursorMode {
+        self.cursor_mode
     }
 }
 
@@ -364,6 +391,32 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         }
     }
 
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: winit::event::DeviceId,
+        event: winit::event::DeviceEvent,
+    ) {
+        let AppState::Ready(state) = &mut self.state else {
+            return;
+        };
+        if state.cursor_mode != CursorMode::Sticky {
+            return;
+        }
+
+        if let DeviceEvent::MouseMotion { delta: (dx, dy) } = event {
+            let dist_x = dx * state.frame.width() as f64 / state.viewport.width as f64;
+            let dist_y = dy * state.frame.height() as f64 / state.viewport.height as f64;
+
+            if dist_x.abs() > EPSILON {
+                self.app.axis_move(InputAxis::MouseX, 0.0, dist_x, state);
+            }
+            if dist_y.abs() > EPSILON {
+                self.app.axis_move(InputAxis::MouseY, 0.0, dist_y, state);
+            }
+        }
+    }
+
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
         let AppState::Ready(state) = &mut self.state else {
             return;
@@ -472,5 +525,6 @@ fn new_window(
         event_proxy: proxy.clone(),
         mouse_x: 0.0,
         mouse_y: 0.0,
+        cursor_mode: CursorMode::Normal,
     })
 }
