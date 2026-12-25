@@ -22,20 +22,21 @@ struct TestApp {
 }
 
 impl pixanv::Application for TestApp {
-    fn load(&mut self, _ctx: &mut pixanv::AppContext) {
-        self.test_image = Image::load("assets/bunny1.pim").unwrap();
-        self.cursor_image = Image::load("assets/cursor.pim").unwrap();
+    fn load(&mut self, _ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
+        self.test_image = Image::load("assets/bunny1.pim")?;
+        self.cursor_image = Image::load("assets/cursor.pim")?;
         self.dst_rect.x = 10;
         self.dst_rect.y = 10;
         self.dst_rect.width = self.test_image.width() as i32;
         self.dst_rect.height = self.test_image.height() as i32;
         self.src_rect = self.test_image.bounds();
-        self.test_font = Some(Font::load("assets/font.pfn").unwrap());
+        self.test_font = Some(Font::load("assets/font.pfn")?);
         self.fps_time = Instant::now();
         _ctx.set_cursor_mode(CursorMode::Sticky);
+        Ok(())
     }
 
-    fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) {
+    fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
         if ctx.is_button_down(InputButton::KbArrowRight) {
             self.dst_rect.x += 1;
         }
@@ -87,9 +88,10 @@ impl pixanv::Application for TestApp {
         if ctx.is_button_down(InputButton::KbKeyI) {
             self.src_rect.height -= 1;
         }
+        Ok(())
     }
 
-    fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) {
+    fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
         //ctx.frame().put_pixel(self.x, self.y, pixanv::Color::WHITE);
         ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
         let opt = BlitOptions {
@@ -136,6 +138,7 @@ impl pixanv::Application for TestApp {
             self.frame_count = 0;
             self.fps_time = Instant::now();
         }
+        Ok(())
     }
 
     fn button_down(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {

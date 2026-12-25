@@ -53,9 +53,15 @@ enum AppState {
 }
 
 pub trait Application {
-    fn load(&mut self, _ctx: &mut AppContext) {}
-    fn update(&mut self, _dt: f64, _ctx: &mut AppContext) {}
-    fn draw(&mut self, _a: f64, _ctx: &mut AppContext) {}
+    fn load(&mut self, _ctx: &mut AppContext) -> anyhow::Result<()> {
+        Ok(())
+    }
+    fn update(&mut self, _dt: f64, _ctx: &mut AppContext) -> anyhow::Result<()> {
+        Ok(())
+    }
+    fn draw(&mut self, _a: f64, _ctx: &mut AppContext) -> anyhow::Result<()> {
+        Ok(())
+    }
     fn button_down(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
     fn button_up(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
     fn axis_pos_change(&mut self, _axis: InputAxis, _pos: f64, _ctx: &mut AppContext) {}
@@ -231,6 +237,23 @@ impl<A: Application> AppWindow<A> {
             }
         };
     }
+
+    fn render(&mut self) -> anyhow::Result<()> {
+        let AppState::Ready(state) = &mut self.state else {
+            return Ok(());
+        };
+
+        let alpha = self.time_acc.as_secs_f64() / self.float_dt;
+        self.app.draw(alpha, state)?;
+        state.render()?;
+        Ok(())
+    }
+
+    fn exit_on_error(&self, result: anyhow::Result<()>) {
+        if let Err(err) = result {
+            error_message(&err.to_string(), Some(&self.proxy));
+        };
+    }
 }
 
 impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
@@ -256,7 +279,8 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         app_data.window.set_visible(true);
         app_data.window.request_redraw();
 
-        self.app.load(&mut app_data);
+        let load_res = self.app.load(&mut app_data);
+        self.exit_on_error(load_res);
 
         self.last_time = Instant::now();
 
@@ -293,11 +317,8 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
             }
 
             WindowEvent::RedrawRequested => {
-                let alpha = self.time_acc.as_secs_f64() / self.float_dt;
-                self.app.draw(alpha, state);
-                if let Err(err) = state.render() {
-                    error_message(&err.to_string(), Some(&self.proxy));
-                };
+                let draw_res = self.render();
+                self.exit_on_error(draw_res);
             }
 
             WindowEvent::MouseInput {
@@ -420,12 +441,21 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
             .min(Duration::from_millis(250));
         self.last_time = now;
 
+        let mut res: anyhow::Result<()> = Ok(());
+
         while self.time_acc > self.time_dt {
-            self.app.update(self.float_dt, state);
+            match self.app.update(self.float_dt, state) {
+                Ok(_) => {}
+                Err(err) => {
+                    res = Err(err);
+                    break;
+                }
+            }
             self.time_acc -= self.time_dt;
         }
 
         state.window.request_redraw();
+        self.exit_on_error(res);
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
