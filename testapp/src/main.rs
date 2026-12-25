@@ -17,6 +17,8 @@ struct TestApp {
     frame_count: u64,
     fps_time: Instant,
     fps: u64,
+    mx: f64,
+    my: f64,
 }
 
 impl pixanv::Application for TestApp {
@@ -30,7 +32,7 @@ impl pixanv::Application for TestApp {
         self.src_rect = self.test_image.bounds();
         self.test_font = Some(Font::load("assets/font.pfn").unwrap());
         self.fps_time = Instant::now();
-        _ctx.set_cursor_mode(CursorMode::Hidden);
+        _ctx.set_cursor_mode(CursorMode::Sticky);
     }
 
     fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) {
@@ -121,9 +123,8 @@ impl pixanv::Application for TestApp {
             pixanv::Color::YELLOW,
         );
 
-        let mx = ctx.get_axis_pos(InputAxis::MouseX) as i32;
-        let my = ctx.get_axis_pos(InputAxis::MouseY) as i32;
-        ctx.frame().blit(&self.cursor_image, mx, my, None, None);
+        ctx.frame()
+            .blit(&self.cursor_image, self.mx as i32, self.my as i32, None, None);
 
         self.frame_count += 1;
         if self.fps_time.elapsed() > FPS_PERIOD {
@@ -153,8 +154,17 @@ impl pixanv::Application for TestApp {
         //println!("btn up \"{}\"", SmolStr::from(_btn));
     }
 
-    fn axis_move(&mut self, _axis: InputAxis, _pos: f64, _dist: f64, _ctx: &mut pixanv::AppContext) {
-        //println!("{:?} {} {}", _axis, _pos, _dist);
+    fn axis_pos_change(&mut self, _axis: InputAxis, _pos: f64, _ctx: &mut pixanv::AppContext) {
+        //println!("pos change {:?} {}", _axis, _pos);
+    }
+
+    fn axis_move(&mut self, _axis: InputAxis, _dist: f64, _ctx: &mut pixanv::AppContext) {
+        match _axis {
+            InputAxis::MouseX => self.mx = (self.mx + _dist).clamp(0.0, 640.0),
+            InputAxis::MouseY => self.my = (self.my + _dist).clamp(0.0, 360.0),
+            _ => {}
+        };
+        //println!("move {:?} {}", _axis, _dist);
     }
 }
 
@@ -178,6 +188,8 @@ fn main() {
         frame_count: 0,
         fps_time: Instant::now(),
         fps: 0,
+        mx: 640.0 / 2.0,
+        my: 360.0 / 2.0,
     };
 
     pixanv::AppWindow::run(config, app);

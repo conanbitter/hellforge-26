@@ -58,7 +58,8 @@ pub trait Application {
     fn draw(&mut self, _a: f64, _ctx: &mut AppContext) {}
     fn button_down(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
     fn button_up(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
-    fn axis_move(&mut self, _axis: InputAxis, _pos: f64, _dist: f64, _ctx: &mut AppContext) {}
+    fn axis_pos_change(&mut self, _axis: InputAxis, _pos: f64, _ctx: &mut AppContext) {}
+    fn axis_move(&mut self, _axis: InputAxis, _dist: f64, _ctx: &mut AppContext) {}
 }
 
 pub struct AppWindow<A: Application> {
@@ -189,7 +190,7 @@ impl AppContext {
                     .window
                     .set_cursor_grab(CursorGrabMode::Locked)
                     .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined));
-                //self.window.set_cursor_visible(true);
+                self.window.set_cursor_visible(false);
             }
         }
     }
@@ -324,14 +325,11 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
                 let new_y =
                     (position.y - state.viewport.y as f64) * state.frame.height() as f64 / state.viewport.height as f64;
 
-                let dist_x = new_x - state.mouse_x;
-                let dist_y = new_y - state.mouse_y;
-
-                if dist_x.abs() > EPSILON {
-                    self.app.axis_move(InputAxis::MouseX, new_x, dist_x, state);
+                if (new_x - state.mouse_x).abs() > EPSILON {
+                    self.app.axis_pos_change(InputAxis::MouseX, new_x, state);
                 }
-                if dist_y.abs() > EPSILON {
-                    self.app.axis_move(InputAxis::MouseY, new_y, dist_y, state);
+                if (new_y - state.mouse_y).abs() > EPSILON {
+                    self.app.axis_pos_change(InputAxis::MouseY, new_y, state);
                 }
 
                 state.mouse_x = new_x;
@@ -400,19 +398,13 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         let AppState::Ready(state) = &mut self.state else {
             return;
         };
-        if state.cursor_mode != CursorMode::Sticky {
-            return;
-        }
 
         if let DeviceEvent::MouseMotion { delta: (dx, dy) } = event {
-            let dist_x = dx * state.frame.width() as f64 / state.viewport.width as f64;
-            let dist_y = dy * state.frame.height() as f64 / state.viewport.height as f64;
-
-            if dist_x.abs() > EPSILON {
-                self.app.axis_move(InputAxis::MouseX, 0.0, dist_x, state);
+            if dx.abs() > EPSILON {
+                self.app.axis_move(InputAxis::MouseX, dx, state);
             }
-            if dist_y.abs() > EPSILON {
-                self.app.axis_move(InputAxis::MouseY, 0.0, dist_y, state);
+            if dy.abs() > EPSILON {
+                self.app.axis_move(InputAxis::MouseY, dy, state);
             }
         }
     }
