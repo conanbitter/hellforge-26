@@ -59,11 +59,37 @@ impl pixanv::Application for TestApp {
 
         self.test_rz.draw(ctx.frame());
 
-        ctx.frame().print(&self.gui_font, 10, 10, &format!("FPS: {}", self.fps));
+        let (mut px, mut py) = (3 + 17, 2);
+        (px, py) = ctx.frame().print(&self.gui_font, px, py, "Test: ");
         ctx.frame()
-            .print(&self.gui_font, 10, 250, "Hello, world!\nThis is a next line.");
+            .print_color(&self.gui_font, px, py, "Rotozoom", Color::YELLOW);
+        py += 20;
+        px = 3 + 24;
+
+        (px, py) = ctx.frame().print(&self.gui_font, px, py, "FPS: ");
         ctx.frame()
-            .print_color(&self.gui_font, 10, 300, "This is a colored text", pixanv::Color::YELLOW);
+            .print_color(&self.gui_font, px, py, &self.fps.to_string(), Color::YELLOW);
+        py += 20;
+        px = 3;
+
+        (px, py) = ctx.frame().print(&self.gui_font, px, py, "V-sync: ");
+        let vs = ctx.get_vsync();
+        ctx.frame()
+            .print_color(&self.gui_font, px, py, if vs { "ON" } else { "OFF" }, Color::YELLOW);
+
+        ctx.frame().print_color(
+            &self.gui_font,
+            5,
+            FRAME_HEIGHT - 115,
+            "Up\nShift+Up\nDown\nShift+Down\nPgDn\nV\nAlt+Enter",
+            pixanv::Color::YELLOW,
+        );
+        ctx.frame().print(
+            &self.gui_font,
+            90,
+            FRAME_HEIGHT - 115,
+            "Add 1 bunny\nAdd 10 bunnies\nRemove 1 bunny\nRemove 10 bunnies\nNext test\nToggle V-sync\nToggle fullscreen",
+        );
 
         ctx.frame()
             .blit_simple(&self.cursor_image, self.mx as i32, self.my as i32);

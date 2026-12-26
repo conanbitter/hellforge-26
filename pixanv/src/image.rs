@@ -299,9 +299,9 @@ impl Image {
         self.dirty = true;
     }
 
-    pub fn print_color(&mut self, font: &Font, x: i32, y: i32, text: &str, color: Color) {
+    pub fn print_color(&mut self, font: &Font, x: i32, y: i32, text: &str, color: Color) -> (i32, i32) {
         if font.glyphs.is_empty() {
-            return;
+            return (x, y);
         }
 
         let mut xc = x;
@@ -330,10 +330,11 @@ impl Image {
                 }
             }
         }
+        (xc, yc)
     }
 
-    pub fn print(&mut self, font: &Font, x: i32, y: i32, text: &str) {
-        self.print_color(font, x, y, text, Color::WHITE);
+    pub fn print(&mut self, font: &Font, x: i32, y: i32, text: &str) -> (i32, i32) {
+        self.print_color(font, x, y, text, Color::WHITE)
     }
 }
 

@@ -168,7 +168,7 @@ impl AppContext {
     }
 
     #[inline]
-    pub fn vsync(&self) -> bool {
+    pub fn get_vsync(&self) -> bool {
         self.graphics.vsync()
     }
 
