@@ -4,8 +4,9 @@ use std::time::{Duration, Instant};
 
 use pixanv::{Color, CursorMode, Font, Image, InputAxis, InputButton};
 
-use crate::rotozoom::TestRotoZoom;
+use crate::{bunnymark::TestBunnyMark, rotozoom::TestRotoZoom};
 
+mod bunnymark;
 mod rotozoom;
 
 const FPS_PERIOD: Duration = Duration::from_millis(500);
@@ -17,7 +18,7 @@ enum Test {
 
 struct TestApp {
     test_rz: TestRotoZoom,
-    bunny_images: Vec<Image>,
+    test_bm: TestBunnyMark,
     cursor_image: Image,
 
     gui_font: Font,
@@ -42,9 +43,9 @@ impl pixanv::Application for TestApp {
         self.test_rz.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
         self.test_rz.update();
 
-        for i in 1..=7 {
-            self.bunny_images.push(Image::load(format!("assets/bunny{}.pim", i))?);
-        }
+        self.test_bm.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
+        self.test_bm.load()?;
+
         self.cursor_image = Image::load("assets/cursor.pim")?;
         self.gui_font = Font::load("assets/font.pfn")?;
         self.fps_time = Instant::now();
@@ -56,8 +57,26 @@ impl pixanv::Application for TestApp {
         match self.current_test {
             Test::RotoZoom => self.test_rz.update(),
             Test::BunnyMark => {
-                if ctx.is_button_down(InputButton::KbArrowDown) {}
-                if ctx.is_button_down(InputButton::KbArrowUp) {}
+                self.test_bm.update();
+                if ctx.is_button_down(InputButton::KbArrowDown) {
+                    let count = if ctx.is_button_down(InputButton::KbShiftLeft)
+                        || ctx.is_button_down(InputButton::KbShiftRight)
+                    {
+                        10
+                    } else {
+                        1
+                    };
+                    self.test_bm.remove_bunny(count);
+                }
+                if ctx.is_button_down(InputButton::KbArrowUp) {
+                    if ctx.is_button_down(InputButton::KbShiftLeft) || ctx.is_button_down(InputButton::KbShiftRight) {
+                        for _ in 0..10 {
+                            self.test_bm.add_bunny();
+                        }
+                    } else {
+                        self.test_bm.add_bunny();
+                    }
+                }
             }
         };
 
@@ -69,10 +88,11 @@ impl pixanv::Application for TestApp {
             Test::RotoZoom => self.test_rz.draw(ctx.frame()),
             Test::BunnyMark => {
                 ctx.frame().fill(BG_COLOR);
+                self.test_bm.draw(ctx.frame());
             }
         };
 
-        let (mut px, mut py) = (3 + 17, 2);
+        let (mut px, mut py) = (3 + 21, 2);
         (px, py) = ctx.frame().print(&self.gui_font, px, py, "Test: ");
         ctx.frame().print_color(
             &self.gui_font,
@@ -85,13 +105,13 @@ impl pixanv::Application for TestApp {
             Color::YELLOW,
         );
         py += 20;
-        px = 3 + 24;
+        px = 3 + 28;
 
         (px, py) = ctx.frame().print(&self.gui_font, px, py, "FPS: ");
         ctx.frame()
             .print_color(&self.gui_font, px, py, &self.fps.to_string(), Color::YELLOW);
         py += 20;
-        px = 3;
+        px = 3 + 4;
 
         (px, py) = ctx.frame().print(&self.gui_font, px, py, "V-sync: ");
         let vs = ctx.get_vsync();
@@ -115,6 +135,17 @@ impl pixanv::Application for TestApp {
                 );
             }
             Test::BunnyMark => {
+                py += 20;
+                px = 3;
+                (px, py) = ctx.frame().print(&self.gui_font, px, py, "Bunnies: ");
+                ctx.frame().print_color(
+                    &self.gui_font,
+                    px,
+                    py,
+                    &self.test_bm.bunny_count().to_string(),
+                    Color::YELLOW,
+                );
+
                 ctx.frame().print_color(
                     &self.gui_font,
                     5,
@@ -184,7 +215,7 @@ fn main() {
 
     let app = TestApp {
         test_rz: Default::default(),
-        bunny_images: vec![],
+        test_bm: Default::default(),
         cursor_image: Default::default(),
         gui_font: Default::default(),
         frame_count: 0,
@@ -192,7 +223,7 @@ fn main() {
         fps: 0,
         mx: 640.0 / 2.0,
         my: 360.0 / 2.0,
-        current_test: Test::RotoZoom,
+        current_test: Test::BunnyMark,
     };
 
     pixanv::AppWindow::run(config, app);
