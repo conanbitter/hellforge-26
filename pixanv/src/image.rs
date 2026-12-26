@@ -121,6 +121,8 @@ impl Image {
         self.data.resize((width * height) as usize, Color::BLACK);
         self.width = width;
         self.height = height;
+        self.fill(Color::BLACK);
+        self.may_have_transparency = false;
     }
 
     pub fn bounds(&self) -> IRect {
