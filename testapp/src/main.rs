@@ -4,9 +4,10 @@ use std::time::{Duration, Instant};
 
 use pixanv::{Color, CursorMode, Font, Image, InputAxis, InputButton};
 
-use crate::{bunnymark::TestBunnyMark, rotozoom::TestRotoZoom};
+use crate::{bunnymark::TestBunnyMark, fillrate::TestFillrate, rotozoom::TestRotoZoom};
 
 mod bunnymark;
+mod fillrate;
 mod rotozoom;
 
 const FPS_PERIOD: Duration = Duration::from_millis(500);
@@ -14,11 +15,13 @@ const FPS_PERIOD: Duration = Duration::from_millis(500);
 enum Test {
     RotoZoom,
     BunnyMark,
+    Fillrate,
 }
 
 struct TestApp {
     test_rz: TestRotoZoom,
     test_bm: TestBunnyMark,
+    test_ns: TestFillrate,
     cursor_image: Image,
 
     gui_font: Font,
@@ -46,6 +49,9 @@ impl pixanv::Application for TestApp {
         self.test_bm.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
         self.test_bm.load()?;
 
+        self.test_ns.load()?;
+        self.test_ns.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
+
         self.cursor_image = Image::load("assets/cursor.pim")?;
         self.gui_font = Font::load("assets/font.pfn")?;
         self.fps_time = Instant::now();
@@ -56,6 +62,7 @@ impl pixanv::Application for TestApp {
     fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
         match self.current_test {
             Test::RotoZoom => self.test_rz.update(),
+            Test::Fillrate => self.test_ns.update(),
             Test::BunnyMark => {
                 self.test_bm.update();
                 if ctx.is_button_down(InputButton::KbArrowDown) {
@@ -86,6 +93,7 @@ impl pixanv::Application for TestApp {
     fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
         match self.current_test {
             Test::RotoZoom => self.test_rz.draw(ctx.frame()),
+            Test::Fillrate => self.test_ns.draw(ctx.frame()),
             Test::BunnyMark => {
                 ctx.frame().fill(BG_COLOR);
                 self.test_bm.draw(ctx.frame());
@@ -101,6 +109,7 @@ impl pixanv::Application for TestApp {
             match self.current_test {
                 Test::RotoZoom => "RotoZoom",
                 Test::BunnyMark => "BunnyMark",
+                Test::Fillrate => "Fillrate",
             },
             Color::YELLOW,
         );
@@ -119,7 +128,7 @@ impl pixanv::Application for TestApp {
             .print_color(&self.gui_font, px, py, if vs { "ON" } else { "OFF" }, Color::YELLOW);
 
         match self.current_test {
-            Test::RotoZoom => {
+            Test::RotoZoom | Test::Fillrate => {
                 ctx.frame().print_color(
                     &self.gui_font,
                     5,
@@ -187,7 +196,8 @@ impl pixanv::Application for TestApp {
             InputButton::KbKeyV => ctx.toggle_vsync(),
             InputButton::KbPageDown => match self.current_test {
                 Test::RotoZoom => self.current_test = Test::BunnyMark,
-                Test::BunnyMark => self.current_test = Test::RotoZoom,
+                Test::BunnyMark => self.current_test = Test::Fillrate,
+                Test::Fillrate => self.current_test = Test::RotoZoom,
             },
             _ => {}
         }
@@ -216,6 +226,7 @@ fn main() {
     let app = TestApp {
         test_rz: Default::default(),
         test_bm: Default::default(),
+        test_ns: Default::default(),
         cursor_image: Default::default(),
         gui_font: Default::default(),
         frame_count: 0,
