@@ -10,6 +10,11 @@ mod rotozoom;
 
 const FPS_PERIOD: Duration = Duration::from_millis(500);
 
+enum Test {
+    RotoZoom,
+    BunnyMark,
+}
+
 struct TestApp {
     test_rz: TestRotoZoom,
     bunny_images: Vec<Image>,
@@ -23,6 +28,8 @@ struct TestApp {
 
     mx: f64,
     my: f64,
+
+    current_test: Test,
 }
 
 const BG_COLOR: Color = Color::from_rgba(100, 150, 200, 255);
@@ -46,23 +53,37 @@ impl pixanv::Application for TestApp {
     }
 
     fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
-        self.test_rz.update();
-
-        if ctx.is_button_down(InputButton::KbArrowDown) {}
-        if ctx.is_button_down(InputButton::KbArrowUp) {}
+        match self.current_test {
+            Test::RotoZoom => self.test_rz.update(),
+            Test::BunnyMark => {
+                if ctx.is_button_down(InputButton::KbArrowDown) {}
+                if ctx.is_button_down(InputButton::KbArrowUp) {}
+            }
+        };
 
         Ok(())
     }
 
     fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
-        //ctx.frame().fill(BG_COLOR);
-
-        self.test_rz.draw(ctx.frame());
+        match self.current_test {
+            Test::RotoZoom => self.test_rz.draw(ctx.frame()),
+            Test::BunnyMark => {
+                ctx.frame().fill(BG_COLOR);
+            }
+        };
 
         let (mut px, mut py) = (3 + 17, 2);
         (px, py) = ctx.frame().print(&self.gui_font, px, py, "Test: ");
-        ctx.frame()
-            .print_color(&self.gui_font, px, py, "Rotozoom", Color::YELLOW);
+        ctx.frame().print_color(
+            &self.gui_font,
+            px,
+            py,
+            match self.current_test {
+                Test::RotoZoom => "RotoZoom",
+                Test::BunnyMark => "BunnyMark",
+            },
+            Color::YELLOW,
+        );
         py += 20;
         px = 3 + 24;
 
@@ -77,19 +98,38 @@ impl pixanv::Application for TestApp {
         ctx.frame()
             .print_color(&self.gui_font, px, py, if vs { "ON" } else { "OFF" }, Color::YELLOW);
 
-        ctx.frame().print_color(
-            &self.gui_font,
-            5,
-            FRAME_HEIGHT - 115,
-            "Up\nShift+Up\nDown\nShift+Down\nPgDn\nV\nAlt+Enter",
-            pixanv::Color::YELLOW,
-        );
-        ctx.frame().print(
-            &self.gui_font,
-            90,
-            FRAME_HEIGHT - 115,
-            "Add 1 bunny\nAdd 10 bunnies\nRemove 1 bunny\nRemove 10 bunnies\nNext test\nToggle V-sync\nToggle fullscreen",
-        );
+        match self.current_test {
+            Test::RotoZoom => {
+                ctx.frame().print_color(
+                    &self.gui_font,
+                    5,
+                    FRAME_HEIGHT - 51,
+                    "PgDn\nV\nAlt+Enter",
+                    pixanv::Color::YELLOW,
+                );
+                ctx.frame().print(
+                    &self.gui_font,
+                    90,
+                    FRAME_HEIGHT - 51,
+                    "Next test\nToggle V-sync\nToggle fullscreen",
+                );
+            }
+            Test::BunnyMark => {
+                ctx.frame().print_color(
+                    &self.gui_font,
+                    5,
+                    FRAME_HEIGHT - 115,
+                    "Up\nShift+Up\nDown\nShift+Down\nPgDn\nV\nAlt+Enter",
+                    pixanv::Color::YELLOW,
+                );
+                ctx.frame().print(
+                    &self.gui_font,
+                    90,
+                    FRAME_HEIGHT - 115,
+                    "Add 1 bunny\nAdd 10 bunnies\nRemove 1 bunny\nRemove 10 bunnies\nNext test\nToggle V-sync\nToggle fullscreen",
+                );
+            }
+        }
 
         ctx.frame()
             .blit_simple(&self.cursor_image, self.mx as i32, self.my as i32);
@@ -114,6 +154,10 @@ impl pixanv::Application for TestApp {
                 ctx.toggle_fullscreen();
             }
             InputButton::KbKeyV => ctx.toggle_vsync(),
+            InputButton::KbPageDown => match self.current_test {
+                Test::RotoZoom => self.current_test = Test::BunnyMark,
+                Test::BunnyMark => self.current_test = Test::RotoZoom,
+            },
             _ => {}
         }
     }
@@ -148,6 +192,7 @@ fn main() {
         fps: 0,
         mx: 640.0 / 2.0,
         my: 360.0 / 2.0,
+        current_test: Test::RotoZoom,
     };
 
     pixanv::AppWindow::run(config, app);
