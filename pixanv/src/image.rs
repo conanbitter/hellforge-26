@@ -63,7 +63,7 @@ impl Image {
             } else {
                 file.read_exact(&mut buffer8)?;
                 let b2 = buffer8[0] as u16;
-                data.push(Color(b1 << 8 | b2));
+                data.push(Color::from_raw(b1 << 8 | b2));
             }
         }
 

@@ -1,11 +1,11 @@
 use std::ops::Mul;
 
-#[derive(Debug, Clone, Copy, PartialEq, zerocopy::IntoBytes, zerocopy::Immutable)]
-pub struct Color(pub u16);
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, zerocopy::IntoBytes, zerocopy::Immutable)]
+#[repr(transparent)]
+pub struct Color(u16);
 
 const fn reduce_bits(channel: u8) -> u16 {
-    let res = (channel as u16 * 249 + 1014) >> 11; // (c*31+127)/255
-    if res > 31 { 31 } else { res }
+    (channel as u16 * 31 + 127) / 255
 }
 
 impl Color {
@@ -54,13 +54,19 @@ impl Color {
     }
 
     pub const fn is_transparent(self) -> bool {
-        self.0 >> 15 == 1
+        self.0 == Color::TRANSPARENT.0
     }
-}
 
-impl Default for Color {
-    fn default() -> Self {
-        Color::BLACK
+    pub const fn from_raw(value: u16) -> Self {
+        if value & 0x8000 != 0 {
+            Self::TRANSPARENT
+        } else {
+            Self(value)
+        }
+    }
+
+    pub const fn to_raw(self) -> u16 {
+        self.0
     }
 }
 
