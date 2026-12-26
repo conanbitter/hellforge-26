@@ -71,21 +71,23 @@ impl TestRotoZoom {
         let cos = self.angle.cos();
         let total_offset = self.center + self.fly_offset;
 
+        let dx = Vector2D::new(cos, -sin) * self.zoom;
+        let dy = Vector2D::new(sin, cos) * self.zoom;
+
+        let mut row_start = Vector2D::new(0.0, 0.0);
+        row_start -= total_offset;
+        row_start = rotate_vector(row_start, sin, cos);
+        row_start *= self.zoom;
+        row_start += self.image_origin;
+
         for y in 0..self.frame_height {
+            let mut point = row_start;
             for x in 0..self.frame_width {
-                let mut point = Vector2D::new(x as f32, y as f32);
-
-                point -= total_offset;
-                point = rotate_vector(point, sin, cos);
-                point *= self.zoom;
-                point += self.image_origin;
-
-                let color = self.src_image.sample(
-                    point.x / self.src_image.width() as f32,
-                    point.y / self.src_image.height() as f32,
-                );
+                let color = self.src_image.get_pixel(point.x as i32, point.y as i32);
                 image.put_pixel(x, y, color);
+                point += dx;
             }
+            row_start += dy;
         }
     }
 

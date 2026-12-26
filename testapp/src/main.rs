@@ -195,8 +195,8 @@ impl pixanv::Application for TestApp {
 
     fn axis_move(&mut self, _axis: InputAxis, _dist: f64, _ctx: &mut pixanv::AppContext) {
         match _axis {
-            InputAxis::MouseX => self.mx = (self.mx + _dist).clamp(0.0, FRAME_WIDTH as f64),
-            InputAxis::MouseY => self.my = (self.my + _dist).clamp(0.0, FRAME_HEIGHT as f64),
+            InputAxis::MouseX => self.mx = (self.mx + _dist).clamp(0.0, (FRAME_WIDTH - 1) as f64),
+            InputAxis::MouseY => self.my = (self.my + _dist).clamp(0.0, (FRAME_HEIGHT - 1) as f64),
             _ => {}
         };
     }
@@ -223,7 +223,7 @@ fn main() {
         fps: 0,
         mx: 640.0 / 2.0,
         my: 360.0 / 2.0,
-        current_test: Test::BunnyMark,
+        current_test: Test::RotoZoom,
     };
 
     pixanv::AppWindow::run(config, app);
