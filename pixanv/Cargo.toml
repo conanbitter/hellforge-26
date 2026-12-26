@@ -8,7 +8,6 @@ rfd = "0.18.0"
 winit = "0.30.13"
 zerocopy = { version = "0.8.66", features = ["derive"] }
 pastey = "0.2.3"
-smol_str = "0.3.7"
 anyhow = "1.0.105"
 futures = "0.3.34"
 glow = "0.18.0"

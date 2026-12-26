@@ -1693,7 +1693,6 @@ dependencies = [
  "pastey 0.2.3",
  "raw-window-handle",
  "rfd",
- "smol_str 0.3.7",
  "winit",
  "zerocopy",
 ]
