@@ -2,131 +2,60 @@
 
 use std::time::{Duration, Instant};
 
-use smol_str::SmolStr;
-
-use pixanv::{BlitOptions, CursorMode, Font, IRect, Image, InputAxis, InputButton};
+use pixanv::{Color, CursorMode, Font, Image, InputAxis, InputButton};
 
 const FPS_PERIOD: Duration = Duration::from_millis(500);
 
 struct TestApp {
-    dst_rect: IRect,
-    src_rect: IRect,
-    test_image: Image,
+    rz_image: Image,
+    bunny_images: Vec<Image>,
     cursor_image: Image,
-    test_font: Option<Font>,
+
+    gui_font: Font,
+
     frame_count: u64,
     fps_time: Instant,
     fps: u64,
+
     mx: f64,
     my: f64,
 }
 
+const BG_COLOR: Color = Color::from_rgba(100, 150, 200, 255);
+const FRAME_WIDTH: i32 = 640;
+const FRAME_HEIGHT: i32 = 360;
+
 impl pixanv::Application for TestApp {
     fn load(&mut self, _ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
-        self.test_image = Image::load("assets/bunny1.pim")?;
+        self.rz_image = Image::load("assets/rotozoom.pim")?;
+        for i in 1..=7 {
+            self.bunny_images.push(Image::load(format!("assets/bunny{}.pim", i))?);
+        }
         self.cursor_image = Image::load("assets/cursor.pim")?;
-        self.dst_rect.x = 10;
-        self.dst_rect.y = 10;
-        self.dst_rect.width = self.test_image.width() as i32;
-        self.dst_rect.height = self.test_image.height() as i32;
-        self.src_rect = self.test_image.bounds();
-        self.test_font = Some(Font::load("assets/font.pfn")?);
+        self.gui_font = Font::load("assets/font.pfn")?;
         self.fps_time = Instant::now();
         _ctx.set_cursor_mode(CursorMode::Sticky);
         Ok(())
     }
 
     fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
-        if ctx.is_button_down(InputButton::KbArrowRight) {
-            self.dst_rect.x += 1;
-        }
-        if ctx.is_button_down(InputButton::KbArrowLeft) {
-            self.dst_rect.x -= 1;
-        }
-        if ctx.is_button_down(InputButton::KbArrowDown) {
-            self.dst_rect.y += 1;
-        }
-        if ctx.is_button_down(InputButton::KbArrowUp) {
-            self.dst_rect.y -= 1;
-        }
+        if ctx.is_button_down(InputButton::KbArrowDown) {}
+        if ctx.is_button_down(InputButton::KbArrowUp) {}
 
-        if ctx.is_button_down(InputButton::KbPageDown) {
-            self.dst_rect.width += 1;
-        }
-        if ctx.is_button_down(InputButton::KbDelete) {
-            self.dst_rect.width -= 1;
-        }
-        if ctx.is_button_down(InputButton::KbEnd) {
-            self.dst_rect.height += 1;
-        }
-        if ctx.is_button_down(InputButton::KbHome) {
-            self.dst_rect.height -= 1;
-        }
-
-        if ctx.is_button_down(InputButton::KbKeyD) {
-            self.src_rect.x += 1;
-        }
-        if ctx.is_button_down(InputButton::KbKeyA) {
-            self.src_rect.x -= 1;
-        }
-        if ctx.is_button_down(InputButton::KbKeyS) {
-            self.src_rect.y += 1;
-        }
-        if ctx.is_button_down(InputButton::KbKeyW) {
-            self.src_rect.y -= 1;
-        }
-
-        if ctx.is_button_down(InputButton::KbKeyL) {
-            self.src_rect.width += 1;
-        }
-        if ctx.is_button_down(InputButton::KbKeyJ) {
-            self.src_rect.width -= 1;
-        }
-        if ctx.is_button_down(InputButton::KbKeyK) {
-            self.src_rect.height += 1;
-        }
-        if ctx.is_button_down(InputButton::KbKeyI) {
-            self.src_rect.height -= 1;
-        }
         Ok(())
     }
 
     fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
-        //ctx.frame().put_pixel(self.x, self.y, pixanv::Color::WHITE);
-        ctx.frame().fill(pixanv::Color::from_rgba(100, 150, 200, 255));
-        let opt = BlitOptions {
-            //tint: pixanv::Color::from_rgba(100, 150, 200, 255),
-            //flip_y: true,
-            //flip_x: true,
-            ..Default::default()
-        };
+        ctx.frame().fill(BG_COLOR);
+        ctx.frame().blit_simple(&self.rz_image, 10, 10);
+        ctx.frame().print(&self.gui_font, 10, 10, &format!("FPS: {}", self.fps));
         ctx.frame()
-            .blit_scaled(&self.test_image, self.dst_rect, Some(self.src_rect), Some(opt));
-        /*ctx.frame().blit(
-            &self.test_image,
-            self.dst_rect.x,
-            self.dst_rect.y,
-            Some(self.src_rect),
-            Some(opt),
-        );*/
+            .print(&self.gui_font, 10, 250, "Hello, world!\nThis is a next line.");
         ctx.frame()
-            .print(self.test_font.as_ref().unwrap(), 10, 10, &format!("FPS: {}", self.fps));
-        ctx.frame().print(
-            self.test_font.as_ref().unwrap(),
-            10,
-            250,
-            "Hello, world!\nThis is a next line.",
-        );
-        ctx.frame().print_color(
-            self.test_font.as_ref().unwrap(),
-            10,
-            300,
-            "This is a colored text",
-            pixanv::Color::YELLOW,
-        );
+            .print_color(&self.gui_font, 10, 300, "This is a colored text", pixanv::Color::YELLOW);
 
         ctx.frame()
-            .blit(&self.cursor_image, self.mx as i32, self.my as i32, None, None);
+            .blit_simple(&self.cursor_image, self.mx as i32, self.my as i32);
 
         self.frame_count += 1;
         if self.fps_time.elapsed() > FPS_PERIOD {
@@ -142,7 +71,6 @@ impl pixanv::Application for TestApp {
     }
 
     fn button_down(&mut self, btn: InputButton, ctx: &mut pixanv::AppContext) {
-        //println!("btn down \"{}\"", SmolStr::from(btn));
         match btn {
             InputButton::KbEscape => ctx.request_exit(),
             InputButton::KbEnter if ctx.is_button_down(InputButton::KbAltLeft) => {
@@ -153,28 +81,19 @@ impl pixanv::Application for TestApp {
         }
     }
 
-    fn button_up(&mut self, _btn: InputButton, _ctx: &mut pixanv::AppContext) {
-        //println!("btn up \"{}\"", SmolStr::from(_btn));
-    }
-
-    fn axis_pos_change(&mut self, _axis: InputAxis, _pos: f64, _ctx: &mut pixanv::AppContext) {
-        //println!("pos change {:?} {}", _axis, _pos);
-    }
-
     fn axis_move(&mut self, _axis: InputAxis, _dist: f64, _ctx: &mut pixanv::AppContext) {
         match _axis {
-            InputAxis::MouseX => self.mx = (self.mx + _dist).clamp(0.0, 640.0),
-            InputAxis::MouseY => self.my = (self.my + _dist).clamp(0.0, 360.0),
+            InputAxis::MouseX => self.mx = (self.mx + _dist).clamp(0.0, FRAME_WIDTH as f64),
+            InputAxis::MouseY => self.my = (self.my + _dist).clamp(0.0, FRAME_HEIGHT as f64),
             _ => {}
         };
-        //println!("move {:?} {}", _axis, _dist);
     }
 }
 
 fn main() {
     let config = pixanv::AppConfig {
-        width: 640,
-        height: 360,
+        width: FRAME_WIDTH as u32,
+        height: FRAME_HEIGHT as u32,
         initial_scale: 2,
         title: String::from("Test App"),
         fullscreen: false,
@@ -183,11 +102,10 @@ fn main() {
     };
 
     let app = TestApp {
-        dst_rect: Default::default(),
-        src_rect: Default::default(),
-        test_image: Default::default(),
+        rz_image: Default::default(),
+        bunny_images: vec![],
         cursor_image: Default::default(),
-        test_font: None,
+        gui_font: Default::default(),
         frame_count: 0,
         fps_time: Instant::now(),
         fps: 0,

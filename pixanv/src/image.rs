@@ -3,7 +3,7 @@ use std::{fs, io::Read, path::Path};
 use anyhow::bail;
 use zerocopy::IntoBytes;
 
-use super::{color::Color, geometry::IRect};
+use super::{color::Color, font::Font, geometry::IRect};
 
 #[derive(Default)]
 pub struct Image {
@@ -203,6 +203,24 @@ impl Image {
         }
     }
 
+    pub fn blit_simple(&mut self, src: &Self, x: i32, y: i32) {
+        let Some(xs) = BlitAxis::new(0, x, src.width as i32, src.width as i32, self.width as i32, false) else {
+            return;
+        };
+
+        let Some(ys) = BlitAxis::new(0, y, src.height as i32, src.height as i32, self.height as i32, false) else {
+            return;
+        };
+
+        if src.has_transparency {
+            self.blit_pixel(src, xs.iter(), ys.iter(), Color::WHITE);
+        } else {
+            self.blit_fast(src, xs, ys.iter());
+        }
+
+        self.dirty = true;
+    }
+
     pub fn blit(&mut self, src: &Self, x: i32, y: i32, fragment: Option<IRect>, options: Option<BlitOptions>) {
         let rect = fragment.unwrap_or_else(|| src.bounds());
         let options = options.unwrap_or_default();
@@ -281,7 +299,11 @@ impl Image {
         self.dirty = true;
     }
 
-    pub fn print_color(&mut self, font: &super::Font, x: i32, y: i32, text: &str, color: Color) {
+    pub fn print_color(&mut self, font: &Font, x: i32, y: i32, text: &str, color: Color) {
+        if font.glyphs.is_empty() {
+            return;
+        }
+
         let mut xc = x;
         let mut yc = y;
         let blit_options = BlitOptions {
@@ -310,7 +332,7 @@ impl Image {
         }
     }
 
-    pub fn print(&mut self, font: &super::Font, x: i32, y: i32, text: &str) {
+    pub fn print(&mut self, font: &Font, x: i32, y: i32, text: &str) {
         self.print_color(font, x, y, text, Color::WHITE);
     }
 }

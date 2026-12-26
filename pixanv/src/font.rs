@@ -11,6 +11,7 @@ pub(crate) struct FontGlyph {
     pub(crate) advance: i32,
 }
 
+#[derive(Default)]
 pub struct Font {
     pub(crate) fallback: char,
     pub(crate) line_height: i32,
