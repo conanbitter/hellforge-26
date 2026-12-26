@@ -10,8 +10,7 @@ pub struct Image {
     data: Vec<Color>,
     width: u32,
     height: u32,
-    has_transparency: bool,
-    dirty: bool,
+    may_have_transparency: bool,
 }
 
 impl Image {
@@ -20,8 +19,7 @@ impl Image {
             data: vec![Color::BLACK; (width * height) as usize],
             width,
             height,
-            has_transparency: false,
-            dirty: false,
+            may_have_transparency: false,
         }
     }
 
@@ -47,7 +45,7 @@ impl Image {
 
     pub(crate) fn read(mut file: impl Read, width: u32, height: u32) -> anyhow::Result<Image> {
         let mut buffer8 = [0u8; 1];
-        let mut has_transparency = false;
+        let mut may_have_transparency = false;
 
         let data_size = (width * height) as usize;
         let mut data = Vec::with_capacity(data_size);
@@ -59,7 +57,7 @@ impl Image {
                 for _ in 0..count {
                     data.push(Color::TRANSPARENT);
                 }
-                has_transparency = true;
+                may_have_transparency = true;
             } else {
                 file.read_exact(&mut buffer8)?;
                 let b2 = buffer8[0] as u16;
@@ -71,8 +69,7 @@ impl Image {
             data,
             width,
             height,
-            has_transparency,
-            dirty: false,
+            may_have_transparency,
         })
     }
 
@@ -86,20 +83,12 @@ impl Image {
         self.height
     }
 
-    #[inline]
-    pub fn has_transparency(&mut self) -> bool {
-        if self.dirty {
-            self.has_transparency = self.data.contains(&Color::TRANSPARENT);
-        }
-        self.has_transparency
-    }
-
     pub fn put_pixel(&mut self, x: i32, y: i32, color: Color) {
         if x < 0 || x >= self.width as i32 || y < 0 || y >= self.height as i32 {
             return;
         }
         self.data[(x + y * self.width as i32) as usize] = color;
-        self.dirty = true;
+        self.may_have_transparency |= color.is_transparent();
     }
 
     pub fn get_pixel(&self, x: i32, y: i32) -> Color {
@@ -121,20 +110,17 @@ impl Image {
 
     pub fn fill(&mut self, color: Color) {
         self.data.fill(color);
-        self.has_transparency = color == Color::TRANSPARENT;
-        self.dirty = false;
+        self.may_have_transparency = color.is_transparent();
     }
 
-    pub fn raw_data(&self) -> &[u8] {
+    pub(crate) fn raw_data(&self) -> &[u8] {
         self.data.as_bytes()
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.data.resize_with((width * height) as usize, Default::default);
+        self.data.resize((width * height) as usize, Color::BLACK);
         self.width = width;
         self.height = height;
-        self.has_transparency = false;
-        self.dirty = false;
     }
 
     pub fn bounds(&self) -> IRect {
@@ -212,13 +198,11 @@ impl Image {
             return;
         };
 
-        if src.has_transparency {
+        if src.may_have_transparency {
             self.blit_pixel(src, xs.iter(), ys.iter(), Color::WHITE);
         } else {
             self.blit_fast(src, xs, ys.iter());
         }
-
-        self.dirty = true;
     }
 
     pub fn blit(&mut self, src: &Self, x: i32, y: i32, fragment: Option<IRect>, options: Option<BlitOptions>) {
@@ -247,13 +231,11 @@ impl Image {
             return;
         };
 
-        if src.has_transparency || options.tint != Color::WHITE || options.flip_x {
+        if src.may_have_transparency || options.tint != Color::WHITE || options.flip_x {
             self.blit_pixel(src, xs.iter(), ys.iter(), options.tint);
         } else {
             self.blit_fast(src, xs, ys.iter());
         }
-
-        self.dirty = true;
     }
 
     pub fn blit_scaled(&mut self, src: &Self, dst_rect: IRect, fragment: Option<IRect>, options: Option<BlitOptions>) {
@@ -290,13 +272,12 @@ impl Image {
             return;
         };
 
-        if rect.width == dst_rect.width && !options.flip_x && !src.has_transparency && options.tint == Color::WHITE {
+        if rect.width == dst_rect.width && !options.flip_x && !src.may_have_transparency && options.tint == Color::WHITE
+        {
             self.blit_fast(src, xs, ys.iter_scaled());
         } else {
             self.blit_pixel(src, xs.iter_scaled(), ys.iter_scaled(), options.tint);
         }
-
-        self.dirty = true;
     }
 
     pub fn print_color(&mut self, font: &Font, x: i32, y: i32, text: &str, color: Color) -> (i32, i32) {

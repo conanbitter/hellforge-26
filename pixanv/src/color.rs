@@ -53,6 +53,7 @@ impl Color {
         }
     }
 
+    #[inline]
     pub const fn is_transparent(self) -> bool {
         self.0 == Color::TRANSPARENT.0
     }
