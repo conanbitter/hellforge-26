@@ -7,3 +7,4 @@ edition = "2024"
 pixanv = { path = "../pixanv" }
 anyhow = "1.0.105"
 smol_str = "0.3.7"
+vector2d = "3.1.1"

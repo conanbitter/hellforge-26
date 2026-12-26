@@ -4,10 +4,14 @@ use std::time::{Duration, Instant};
 
 use pixanv::{Color, CursorMode, Font, Image, InputAxis, InputButton};
 
+use crate::rotozoom::TestRotoZoom;
+
+mod rotozoom;
+
 const FPS_PERIOD: Duration = Duration::from_millis(500);
 
 struct TestApp {
-    rz_image: Image,
+    test_rz: TestRotoZoom,
     bunny_images: Vec<Image>,
     cursor_image: Image,
 
@@ -27,7 +31,10 @@ const FRAME_HEIGHT: i32 = 360;
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, _ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
-        self.rz_image = Image::load("assets/rotozoom.pim")?;
+        self.test_rz.load()?;
+        self.test_rz.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
+        self.test_rz.update();
+
         for i in 1..=7 {
             self.bunny_images.push(Image::load(format!("assets/bunny{}.pim", i))?);
         }
@@ -39,6 +46,8 @@ impl pixanv::Application for TestApp {
     }
 
     fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
+        self.test_rz.update();
+
         if ctx.is_button_down(InputButton::KbArrowDown) {}
         if ctx.is_button_down(InputButton::KbArrowUp) {}
 
@@ -46,8 +55,10 @@ impl pixanv::Application for TestApp {
     }
 
     fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
-        ctx.frame().fill(BG_COLOR);
-        ctx.frame().blit_simple(&self.rz_image, 10, 10);
+        //ctx.frame().fill(BG_COLOR);
+
+        self.test_rz.draw(ctx.frame());
+
         ctx.frame().print(&self.gui_font, 10, 10, &format!("FPS: {}", self.fps));
         ctx.frame()
             .print(&self.gui_font, 10, 250, "Hello, world!\nThis is a next line.");
@@ -102,7 +113,7 @@ fn main() {
     };
 
     let app = TestApp {
-        rz_image: Default::default(),
+        test_rz: Default::default(),
         bunny_images: vec![],
         cursor_image: Default::default(),
         gui_font: Default::default(),
