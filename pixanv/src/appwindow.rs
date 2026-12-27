@@ -114,10 +114,6 @@ impl AppContext {
         self.viewport = viewport;
     }
 
-    fn finish(&self) {
-        self.graphics.finish();
-    }
-
     #[inline]
     pub fn frame(&mut self) -> &mut Image {
         &mut self.frame
@@ -175,23 +171,30 @@ impl AppContext {
     }
 
     pub fn set_cursor_mode(&mut self, mode: CursorMode) {
-        self.cursor_mode = mode;
         match mode {
             CursorMode::Normal => {
-                let _ = self.window.set_cursor_grab(CursorGrabMode::None);
-                self.window.set_cursor_visible(true);
+                if self.window.set_cursor_grab(CursorGrabMode::None).is_ok() {
+                    self.window.set_cursor_visible(true);
+                    self.cursor_mode = mode;
+                }
             }
             CursorMode::Hidden => {
-                let _ = self.window.set_cursor_grab(CursorGrabMode::None);
-                self.window.set_cursor_visible(false);
+                if self.window.set_cursor_grab(CursorGrabMode::None).is_ok() {
+                    self.window.set_cursor_visible(false);
+                    self.cursor_mode = mode;
+                }
             }
             CursorMode::Sticky => {
-                let _ = self
+                if self
                     .window
                     .set_cursor_grab(CursorGrabMode::Locked)
-                    .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined));
-                self.window.set_cursor_visible(false);
-                self.mouse_pos = None;
+                    .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined))
+                    .is_ok()
+                {
+                    self.window.set_cursor_visible(false);
+                    self.mouse_pos = None;
+                    self.cursor_mode = mode;
+                }
             }
         }
     }
@@ -476,13 +479,6 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         }
 
         self.exit_on_error(res);
-    }
-
-    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
-        let AppState::Ready(state) = std::mem::replace(&mut self.state, AppState::Finished) else {
-            return;
-        };
-        state.finish();
     }
 }
 

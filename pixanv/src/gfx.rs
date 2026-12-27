@@ -4,7 +4,9 @@ use anyhow::{Context, Error, bail};
 use glow::{HasContext, NativeVertexArray};
 use glutin::{
     config::{ConfigTemplateBuilder, GlConfig},
-    context::{ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext},
+    context::{
+        ContextApi, ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext, PossiblyCurrentGlContext,
+    },
     display::{GetGlDisplay, GlDisplay},
     surface::{GlSurface, Surface, SurfaceAttributesBuilder, SwapInterval, WindowSurface},
 };
@@ -43,14 +45,8 @@ impl Graphics {
         let (mut window, gl_config) = display_builder
             .build(event_loop, template, |configs| {
                 configs
-                    .reduce(|accum, config| {
-                        if config.num_samples() > accum.num_samples() {
-                            config
-                        } else {
-                            accum
-                        }
-                    })
-                    .unwrap()
+                    .min_by_key(|config| config.num_samples())
+                    .expect("No compatible OpenGL configuration")
             })
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
@@ -130,14 +126,6 @@ impl Graphics {
         ))
     }
 
-    pub fn finish(&self) {
-        unsafe {
-            self.gl.delete_texture(self.frame);
-            self.gl.delete_vertex_array(self.vao);
-            self.gl.delete_program(self.program);
-        }
-    }
-
     pub fn resize(&self, width: u32, height: u32, viewport: IRect) {
         self.surface.resize(
             &self.context,
@@ -185,19 +173,36 @@ impl Graphics {
     }
 
     pub fn set_vsync(&mut self, vsync: bool) {
-        let _ = self.surface.set_swap_interval(
-            &self.context,
-            if vsync {
-                SwapInterval::Wait(NonZeroU32::new(1).unwrap())
-            } else {
-                SwapInterval::DontWait
-            },
-        );
-        self.vsync = vsync;
+        if self
+            .surface
+            .set_swap_interval(
+                &self.context,
+                if vsync {
+                    SwapInterval::Wait(NonZeroU32::new(1).unwrap())
+                } else {
+                    SwapInterval::DontWait
+                },
+            )
+            .is_ok()
+        {
+            self.vsync = vsync;
+        }
     }
 
     pub fn toggle_vsync(&mut self) {
         self.set_vsync(!self.vsync);
+    }
+}
+
+impl Drop for Graphics {
+    fn drop(&mut self) {
+        unsafe {
+            if self.context.is_current() {
+                self.gl.delete_texture(self.frame);
+                self.gl.delete_vertex_array(self.vao);
+                self.gl.delete_program(self.program);
+            }
+        }
     }
 }
 
