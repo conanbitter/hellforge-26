@@ -48,7 +48,6 @@ pub struct AppContext {
 enum AppState {
     Config(AppConfig),
     Ready(Box<AppContext>),
-    Finished,
 }
 
 pub trait Application {
