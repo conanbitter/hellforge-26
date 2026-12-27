@@ -15,7 +15,9 @@ use winit::{
     window::{Window, WindowAttributes},
 };
 
-use super::{color::Color, geometry::FRect, image::Image};
+use crate::IRect;
+
+use super::{color::Color, image::Image};
 
 pub struct Graphics {
     gl: glow::Context,
@@ -24,7 +26,6 @@ pub struct Graphics {
     vao: NativeVertexArray,
     program: glow::Program,
     frame: glow::NativeTexture,
-    rect_loc: glow::NativeUniformLocation,
     vsync: bool,
 }
 
@@ -113,7 +114,7 @@ impl Graphics {
             tex
         };
 
-        let (program, rect_loc) = unsafe { compile_program(&gl, VERTEX_SHADER, FRAGMENT_SHADER)? };
+        let program = unsafe { compile_program(&gl, VERTEX_SHADER, FRAGMENT_SHADER)? };
 
         Ok((
             window,
@@ -124,7 +125,6 @@ impl Graphics {
                 vao,
                 program,
                 frame,
-                rect_loc,
                 vsync,
             },
         ))
@@ -138,21 +138,18 @@ impl Graphics {
         }
     }
 
-    pub fn resize(&self, width: u32, height: u32, frame_rect: FRect) {
+    pub fn resize(&self, width: u32, height: u32, viewport: IRect) {
         self.surface.resize(
             &self.context,
             NonZeroU32::new(width).unwrap(),
             NonZeroU32::new(height).unwrap(),
         );
         unsafe {
-            self.gl.viewport(0, 0, width as i32, height as i32);
-            self.gl.use_program(Some(self.program));
-            self.gl.uniform_4_f32(
-                Some(&self.rect_loc),
-                frame_rect.width,
-                frame_rect.height,
-                frame_rect.x,
-                frame_rect.y,
+            self.gl.viewport(
+                viewport.x,
+                height as i32 - viewport.y - viewport.height,
+                viewport.width,
+                viewport.height,
             );
         }
     }
@@ -183,7 +180,7 @@ impl Graphics {
     }
 
     #[inline]
-    pub fn vsync(&self) -> bool {
+    pub fn get_vsync(&self) -> bool {
         self.vsync
     }
 
@@ -219,11 +216,7 @@ unsafe fn compile_shader(gl: &glow::Context, code: &str, shader_type: u32) -> an
     }
 }
 
-unsafe fn compile_program(
-    gl: &glow::Context,
-    vertex_code: &str,
-    fragment_code: &str,
-) -> anyhow::Result<(glow::Program, glow::NativeUniformLocation)> {
+unsafe fn compile_program(gl: &glow::Context, vertex_code: &str, fragment_code: &str) -> anyhow::Result<glow::Program> {
     unsafe {
         let vertex_shader = compile_shader(gl, vertex_code, glow::VERTEX_SHADER)?;
         let fragment_shader = compile_shader(gl, fragment_code, glow::FRAGMENT_SHADER)?;
@@ -237,19 +230,16 @@ unsafe fn compile_program(
             bail!(gl.get_program_info_log(program));
         }
 
+        gl.use_program(Some(program));
         let tex_loc = gl.get_uniform_location(program, "tex");
         gl.uniform_1_i32(tex_loc.as_ref(), 0);
-
-        let rect_loc = gl
-            .get_uniform_location(program, "rect")
-            .context("Uniform \"rect\" not found.")?;
 
         gl.detach_shader(program, vertex_shader);
         gl.delete_shader(vertex_shader);
         gl.detach_shader(program, fragment_shader);
         gl.delete_shader(fragment_shader);
 
-        Ok((program, rect_loc))
+        Ok(program)
     }
 }
 
@@ -265,13 +255,10 @@ const vec4 verts[6] = vec4[6](
     vec4( 1.0, -1.0, 1.0, 1.0)
 );
 
-uniform vec4 rect;
-
 out vec2 fragUV;
 
 void main() {
-    vec2 vert = verts[gl_VertexID].xy;
-    gl_Position = vec4(vert.x*rect.x+rect.z, vert.y*rect.y+rect.w, 0.0, 1.0);
+    gl_Position = vec4(verts[gl_VertexID].xy, 0.0, 1.0);
     fragUV = verts[gl_VertexID].pq;
 }
 ";

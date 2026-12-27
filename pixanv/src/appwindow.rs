@@ -103,14 +103,14 @@ impl AppContext {
     }
 
     fn resize(&mut self, new_width: u32, new_height: u32) {
-        let (viewport, frame_rect) = adjust_frame(
+        let viewport = adjust_frame(
             new_width,
             new_height,
             self.frame.width(),
             self.frame.height(),
             self.integer_scaling,
         );
-        self.graphics.resize(new_width, new_height, frame_rect);
+        self.graphics.resize(new_width, new_height, viewport);
         self.viewport = viewport;
     }
 
@@ -163,7 +163,7 @@ impl AppContext {
 
     #[inline]
     pub fn get_vsync(&self) -> bool {
-        self.graphics.vsync()
+        self.graphics.get_vsync()
     }
 
     pub fn set_vsync(&mut self, vsync: bool) {

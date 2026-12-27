@@ -55,7 +55,7 @@ impl pixanv::Application for TestApp {
         self.cursor_image = Image::load("assets/cursor.pim")?;
         self.gui_font = Font::load("assets/font.pfn")?;
         self.fps_time = Instant::now();
-        ctx.set_cursor_mode(CursorMode::Sticky);
+        //ctx.set_cursor_mode(CursorMode::Sticky);
         Ok(())
     }
 
@@ -217,6 +217,7 @@ fn main() {
         title: String::from("Test App"),
         fullscreen: false,
         vsync: true,
+        integer_scaling: false,
         ..Default::default()
     };
 
