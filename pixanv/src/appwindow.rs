@@ -30,7 +30,7 @@ pub struct AppConfig {
     pub border_color: Color,
     pub vsync: bool,
     pub fullscreen: bool,
-    pub tickrate: f64,
+    pub timestep: f64,
 }
 
 pub struct AppContext {
@@ -73,7 +73,6 @@ pub struct AppWindow<A: Application> {
     window_height: u32,
     app: A,
     last_time: Instant,
-    float_dt: f64,
     time_dt: Duration,
     time_acc: Duration,
 }
@@ -89,7 +88,7 @@ impl Default for AppConfig {
             border_color: Color::SIGNATURE_BLUE,
             vsync: true,
             fullscreen: false,
-            tickrate: 1.0 / 60.0,
+            timestep: 1.0 / 60.0,
         }
     }
 }
@@ -203,6 +202,12 @@ impl AppContext {
     }
 }
 
+fn try_get_timestep(config: f64) -> anyhow::Result<Duration> {
+    let res = Duration::try_from_secs_f64(config)?;
+    anyhow::ensure!(!res.is_zero(), "Update interval must be positive");
+    Ok(res)
+}
+
 impl<A: Application> AppWindow<A> {
     pub fn run(config: AppConfig, app: A) {
         let event_loop = match EventLoop::<UserEvent>::with_user_event().build() {
@@ -214,10 +219,17 @@ impl<A: Application> AppWindow<A> {
         };
         event_loop.set_control_flow(ControlFlow::Poll);
 
+        let time_dt = match try_get_timestep(config.timestep) {
+            Ok(val) => val,
+            Err(err) => {
+                error_message(&err.to_string(), None);
+                return;
+            }
+        };
+
         let mut app = AppWindow {
-            float_dt: config.tickrate,
             last_time: Instant::now(),
-            time_dt: Duration::from_secs_f64(config.tickrate),
+            time_dt,
             time_acc: Duration::ZERO,
             state: AppState::Config(config),
             proxy: event_loop.create_proxy(),
@@ -239,7 +251,7 @@ impl<A: Application> AppWindow<A> {
             return Ok(());
         };
 
-        let alpha = self.time_acc.as_secs_f64() / self.float_dt;
+        let alpha = self.time_acc.as_secs_f64() / self.time_dt.as_secs_f64();
         self.app.draw(alpha, state)?;
         state.render()?;
         Ok(())
@@ -448,8 +460,8 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
 
         let mut res: anyhow::Result<()> = Ok(());
 
-        while self.time_acc > self.time_dt {
-            match self.app.update(self.float_dt, state) {
+        while self.time_acc >= self.time_dt {
+            match self.app.update(self.time_dt.as_secs_f64(), state) {
                 Ok(_) => {}
                 Err(err) => {
                     res = Err(err);
