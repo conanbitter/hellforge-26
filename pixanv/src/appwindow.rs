@@ -416,6 +416,8 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
                 }
             }
 
+            WindowEvent::Focused(false) => state.buttons.fill(false),
+
             _ => (),
         }
     }

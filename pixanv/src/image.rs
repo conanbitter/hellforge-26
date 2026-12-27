@@ -53,7 +53,10 @@ impl Image {
             file.read_exact(&mut buffer8)?;
             let b1 = buffer8[0] as u16;
             if b1 >> 7 == 1 {
-                let count = (b1 & 0b1111111) + 1;
+                let count = ((b1 & 0b1111111) + 1) as usize;
+                if count > data_size - data.len() {
+                    bail!("Invalid transparent pixel count");
+                }
                 for _ in 0..count {
                     data.push(Color::TRANSPARENT);
                 }
@@ -92,6 +95,10 @@ impl Image {
     }
 
     pub fn get_pixel(&self, x: i32, y: i32) -> Color {
+        if self.is_empty() {
+            return Color::TRANSPARENT;
+        }
+
         let x = x.rem_euclid(self.width as i32);
         let y = y.rem_euclid(self.height as i32);
 
@@ -132,6 +139,10 @@ impl Image {
             width: self.width as i32,
             height: self.height as i32,
         }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.width == 0 || self.height == 0
     }
 
     fn blit_fast(&mut self, src: &Self, xs: BlitAxis, ys: impl Iterator<Item = (i32, i32)>) {
