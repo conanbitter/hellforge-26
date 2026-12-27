@@ -414,12 +414,12 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
                 };
                 match event.state {
                     winit::event::ElementState::Pressed => {
-                        self.app.button_down(button, state);
                         state.button_down(button);
+                        self.app.button_down(button, state);
                     }
                     winit::event::ElementState::Released => {
-                        self.app.button_up(button, state);
                         state.button_up(button);
+                        self.app.button_up(button, state);
                     }
                 }
             }
