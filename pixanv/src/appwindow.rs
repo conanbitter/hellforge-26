@@ -14,7 +14,7 @@ use super::{
     geometry::{EPSILON, IRect, adjust_frame},
     gfx::Graphics,
     image::Image,
-    input::{CursorMode, InputAxis, InputButton},
+    input::{CursorMode, InputButton},
 };
 
 enum UserEvent {
@@ -41,8 +41,7 @@ pub struct AppContext {
     viewport: IRect,
     buttons: [bool; InputButton::BUTTON_COUNT],
     event_proxy: EventLoopProxy<UserEvent>,
-    mouse_x: f64,
-    mouse_y: f64,
+    mouse_pos: Option<(f64, f64)>,
     cursor_mode: CursorMode,
 }
 
@@ -64,8 +63,7 @@ pub trait Application {
     }
     fn button_down(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
     fn button_up(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}
-    fn axis_pos_change(&mut self, _axis: InputAxis, _pos: f64, _ctx: &mut AppContext) {}
-    fn axis_move(&mut self, _axis: InputAxis, _dist: f64, _ctx: &mut AppContext) {}
+    fn mouse_move(&mut self, _x: f64, _y: f64, _dx: f64, _dy: f64, _ctx: &mut AppContext) {}
 }
 
 pub struct AppWindow<A: Application> {
@@ -139,11 +137,8 @@ impl AppContext {
         self.buttons[btn as usize]
     }
 
-    pub fn get_axis_pos(&self, axis: InputAxis) -> f64 {
-        match axis {
-            InputAxis::MouseX => self.mouse_x,
-            InputAxis::MouseY => self.mouse_y,
-        }
+    pub fn get_mouse_pos(&self) -> (f64, f64) {
+        self.mouse_pos.unwrap_or((0.0, 0.0))
     }
 
     pub fn is_fullscreen(&self) -> bool {
@@ -197,6 +192,7 @@ impl AppContext {
                     .set_cursor_grab(CursorGrabMode::Locked)
                     .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined));
                 self.window.set_cursor_visible(false);
+                self.mouse_pos = None;
             }
         }
     }
@@ -356,15 +352,15 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
                 let new_y =
                     (position.y - state.viewport.y as f64) * state.frame.height() as f64 / state.viewport.height as f64;
 
-                if (new_x - state.mouse_x).abs() > EPSILON {
-                    self.app.axis_pos_change(InputAxis::MouseX, new_x, state);
-                }
-                if (new_y - state.mouse_y).abs() > EPSILON {
-                    self.app.axis_pos_change(InputAxis::MouseY, new_y, state);
-                }
+                let (dx, dy) = if let Some((old_x, old_y)) = state.mouse_pos {
+                    (new_x - old_x, new_y - old_y)
+                } else {
+                    (0.0, 0.0)
+                };
 
-                state.mouse_x = new_x;
-                state.mouse_y = new_y;
+                state.mouse_pos = Some((new_x, new_y));
+
+                self.app.mouse_move(new_x, new_y, dx, dy, state);
             }
 
             WindowEvent::MouseWheel { delta, phase, .. } => {
@@ -432,13 +428,10 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
             return;
         };
 
-        if let DeviceEvent::MouseMotion { delta: (dx, dy) } = event {
-            if dx.abs() > EPSILON {
-                self.app.axis_move(InputAxis::MouseX, dx, state);
-            }
-            if dy.abs() > EPSILON {
-                self.app.axis_move(InputAxis::MouseY, dy, state);
-            }
+        if state.cursor_mode == CursorMode::Sticky
+            && let DeviceEvent::MouseMotion { delta: (dx, dy) } = event
+        {
+            self.app.mouse_move(0.0, 0.0, dx, dy, state);
         }
     }
 
@@ -560,8 +553,7 @@ fn new_window(
         },
         buttons: [false; InputButton::BUTTON_COUNT],
         event_proxy: proxy.clone(),
-        mouse_x: 0.0,
-        mouse_y: 0.0,
+        mouse_pos: None,
         cursor_mode: CursorMode::Normal,
     })
 }

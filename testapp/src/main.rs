@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use pixanv::{Color, CursorMode, Font, Image, InputAxis, InputButton};
+use pixanv::{Color, CursorMode, Font, Image, InputButton};
 
 use crate::{bunnymark::TestBunnyMark, fillrate::TestFillrate, rotozoom::TestRotoZoom};
 
@@ -41,7 +41,7 @@ const FRAME_WIDTH: i32 = 640;
 const FRAME_HEIGHT: i32 = 360;
 
 impl pixanv::Application for TestApp {
-    fn load(&mut self, _ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
+    fn load(&mut self, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
         self.test_rz.load()?;
         self.test_rz.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
         self.test_rz.update();
@@ -55,7 +55,7 @@ impl pixanv::Application for TestApp {
         self.cursor_image = Image::load("assets/cursor.pim")?;
         self.gui_font = Font::load("assets/font.pfn")?;
         self.fps_time = Instant::now();
-        _ctx.set_cursor_mode(CursorMode::Sticky);
+        ctx.set_cursor_mode(CursorMode::Sticky);
         Ok(())
     }
 
@@ -203,12 +203,9 @@ impl pixanv::Application for TestApp {
         }
     }
 
-    fn axis_move(&mut self, _axis: InputAxis, _dist: f64, _ctx: &mut pixanv::AppContext) {
-        match _axis {
-            InputAxis::MouseX => self.mx = (self.mx + _dist).clamp(0.0, (FRAME_WIDTH - 1) as f64),
-            InputAxis::MouseY => self.my = (self.my + _dist).clamp(0.0, (FRAME_HEIGHT - 1) as f64),
-            _ => {}
-        };
+    fn mouse_move(&mut self, _x: f64, _y: f64, dx: f64, dy: f64, _ctx: &mut pixanv::AppContext) {
+        self.mx = (self.mx + dx).clamp(0.0, (FRAME_WIDTH - 1) as f64);
+        self.my = (self.my + dy).clamp(0.0, (FRAME_HEIGHT - 1) as f64);
     }
 }
 

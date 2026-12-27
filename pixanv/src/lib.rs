@@ -11,4 +11,4 @@ pub use color::Color;
 pub use font::Font;
 pub use geometry::{FRect, IRect};
 pub use image::{BlitOptions, Image};
-pub use input::{CursorMode, InputAxis, InputButton};
+pub use input::{CursorMode, InputButton};
