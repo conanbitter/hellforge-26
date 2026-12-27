@@ -39,7 +39,7 @@ pub struct AppContext {
     frame: Image,
     integer_scaling: bool,
     viewport: IRect,
-    buttons: Vec<bool>,
+    buttons: [bool; InputButton::BUTTON_COUNT],
     event_proxy: EventLoopProxy<UserEvent>,
     mouse_x: f64,
     mouse_y: f64,
@@ -249,10 +249,12 @@ impl<A: Application> AppWindow<A> {
         Ok(())
     }
 
-    fn exit_on_error(&self, result: anyhow::Result<()>) {
+    fn exit_on_error(&self, result: anyhow::Result<()>) -> bool {
         if let Err(err) = result {
             error_message(&err.to_string(), Some(&self.proxy));
+            return true;
         };
+        false
     }
 }
 
@@ -280,7 +282,9 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         app_data.window.request_redraw();
 
         let load_res = self.app.load(&mut app_data);
-        self.exit_on_error(load_res);
+        if self.exit_on_error(load_res) {
+            return;
+        }
 
         self.last_time = Instant::now();
 
@@ -335,8 +339,14 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
                     winit::event::MouseButton::Other(_) => return,
                 };
                 match mouse_state {
-                    winit::event::ElementState::Pressed => self.app.button_down(input, state),
-                    winit::event::ElementState::Released => self.app.button_up(input, state),
+                    winit::event::ElementState::Pressed => {
+                        state.button_down(input);
+                        self.app.button_down(input, state);
+                    }
+                    winit::event::ElementState::Released => {
+                        state.button_up(input);
+                        self.app.button_up(input, state);
+                    }
                 }
             }
 
@@ -454,7 +464,10 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
             self.time_acc -= self.time_dt;
         }
 
-        state.window.request_redraw();
+        if res.is_ok() {
+            state.window.request_redraw();
+        }
+
         self.exit_on_error(res);
     }
 
@@ -543,7 +556,7 @@ fn new_window(
             width: window_width,
             height: window_height,
         },
-        buttons: vec![false; InputButton::BUTTON_COUNT],
+        buttons: [false; InputButton::BUTTON_COUNT],
         event_proxy: proxy.clone(),
         mouse_x: 0.0,
         mouse_y: 0.0,
