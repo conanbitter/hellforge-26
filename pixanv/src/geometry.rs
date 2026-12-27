@@ -28,7 +28,7 @@ impl IRect {
         }
     }
 
-    pub fn intersect(rect1: Self, rect2: Self) -> Self {
+    pub fn intersect(rect1: Self, rect2: Self) -> Option<Self> {
         let left = max(rect1.x, rect2.x);
         let top = max(rect1.y, rect2.y);
         let right = min(rect1.x + rect1.width, rect2.x + rect2.width);
@@ -37,30 +37,38 @@ impl IRect {
         let width = right - left;
         let height = bottom - top;
 
-        Self {
-            x: left,
-            y: top,
-            width,
-            height,
+        if width > 0 && height > 0 {
+            Some(Self {
+                x: left,
+                y: top,
+                width,
+                height,
+            })
+        } else {
+            None
         }
     }
 }
 
 impl FRect {
-    pub fn intersect(rect1: Self, rect2: Self) -> Self {
+    pub fn intersect(rect1: Self, rect2: Self) -> Option<Self> {
         let left = f32::max(rect1.x, rect2.x);
         let top = f32::max(rect1.y, rect2.y);
         let right = f32::min(rect1.x + rect1.width, rect2.x + rect2.width);
         let bottom = f32::min(rect1.y + rect1.height, rect2.y + rect2.height);
 
-        let width = right - left;
-        let height = bottom - top;
+        let width = f32::max(right - left, 0.0);
+        let height = f32::max(bottom - top, 0.0);
 
-        Self {
-            x: left,
-            y: top,
-            width,
-            height,
+        if width > 0.0 && height > 0.0 {
+            Some(Self {
+                x: left,
+                y: top,
+                width,
+                height,
+            })
+        } else {
+            None
         }
     }
 }
