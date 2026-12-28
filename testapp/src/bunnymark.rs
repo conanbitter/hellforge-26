@@ -1,4 +1,4 @@
-use pixanv::Image;
+use pixanv::{AppContext, Image};
 
 struct Bunny {
     color: usize,
@@ -21,9 +21,9 @@ pub struct TestBunnyMark {
 const SPAWN_BORDER: i32 = 10;
 
 impl TestBunnyMark {
-    pub fn load(&mut self) -> anyhow::Result<()> {
+    pub fn load(&mut self, ctx: &AppContext) -> anyhow::Result<()> {
         for i in 1..=7 {
-            self.images.push(Image::load(format!("assets/bunny{}.pim", i))?);
+            self.images.push(ctx.content().load(&format!("bunny{}.pim", i))?);
         }
         self.bunny_width = self.images[0].width() as i32;
         self.bunny_height = self.images[0].height() as i32;

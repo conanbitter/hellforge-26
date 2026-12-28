@@ -11,6 +11,7 @@ use winit::{
 
 use super::{
     color::Color,
+    content::Content,
     geometry::{EPSILON, IRect, adjust_frame},
     gfx::Graphics,
     image::Image,
@@ -31,6 +32,7 @@ pub struct AppConfig {
     pub vsync: bool,
     pub fullscreen: bool,
     pub timestep: f64,
+    pub content_root: String,
 }
 
 pub struct AppContext {
@@ -43,6 +45,7 @@ pub struct AppContext {
     event_proxy: EventLoopProxy<UserEvent>,
     mouse_pos: Option<(f64, f64)>,
     cursor_mode: CursorMode,
+    content: Content,
 }
 
 enum AppState {
@@ -88,6 +91,7 @@ impl Default for AppConfig {
             vsync: true,
             fullscreen: false,
             timestep: 1.0 / 60.0,
+            content_root: String::from("assets"),
         }
     }
 }
@@ -116,6 +120,11 @@ impl AppContext {
     #[inline]
     pub fn frame(&mut self) -> &mut Image {
         &mut self.frame
+    }
+
+    #[inline]
+    pub fn content(&self) -> &Content {
+        &self.content
     }
 
     fn button_down(&mut self, btn: InputButton) {
@@ -562,5 +571,6 @@ fn new_window(
         event_proxy: proxy.clone(),
         mouse_pos: None,
         cursor_mode: CursorMode::Normal,
+        content: Content::new(&config.content_root),
     })
 }

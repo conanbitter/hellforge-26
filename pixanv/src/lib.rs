@@ -1,5 +1,6 @@
 mod appwindow;
 mod color;
+mod content;
 mod font;
 mod geometry;
 mod gfx;

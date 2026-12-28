@@ -42,18 +42,18 @@ const FRAME_HEIGHT: i32 = 360;
 
 impl pixanv::Application for TestApp {
     fn load(&mut self, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
-        self.test_rz.load()?;
+        self.test_rz.load(ctx)?;
         self.test_rz.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
         self.test_rz.update();
 
         self.test_bm.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
-        self.test_bm.load()?;
+        self.test_bm.load(ctx)?;
 
         self.test_ns.load()?;
         self.test_ns.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
 
-        self.cursor_image = Image::load("assets/cursor.pim")?;
-        self.gui_font = Font::load("assets/font.pfn")?;
+        self.cursor_image = ctx.content().load("cursor.pim")?;
+        self.gui_font = ctx.content().load("font.pfn")?;
         self.fps_time = Instant::now();
         ctx.set_cursor_mode(CursorMode::Sticky);
         Ok(())

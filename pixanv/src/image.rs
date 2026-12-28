@@ -1,9 +1,12 @@
-use std::{fs, io::Read, path::Path};
-
 use anyhow::bail;
 use zerocopy::IntoBytes;
 
-use super::{color::Color, font::Font, geometry::IRect};
+use super::{
+    color::Color,
+    content::{AssetFile, LoadableResource},
+    font::Font,
+    geometry::IRect,
+};
 
 #[derive(Default)]
 pub struct Image {
@@ -23,35 +26,13 @@ impl Image {
         }
     }
 
-    pub fn load(filename: impl AsRef<Path>) -> anyhow::Result<Image> {
-        let mut file = fs::File::open(filename)?;
-        let mut buffer8 = [0u8; 1];
-        let mut buffer16 = [0u8; 2];
-
-        // format
-        file.read_exact(&mut buffer8)?;
-        if buffer8[0] != 0 {
-            bail!("Incorrect image file format");
-        }
-
-        // size
-        file.read_exact(&mut buffer16)?;
-        let width = u16::from_le_bytes(buffer16) as u32;
-        file.read_exact(&mut buffer16)?;
-        let height = u16::from_le_bytes(buffer16) as u32;
-
-        Self::read(file, width, height)
-    }
-
-    pub(crate) fn read(mut file: impl Read, width: u32, height: u32) -> anyhow::Result<Image> {
-        let mut buffer8 = [0u8; 1];
+    pub(crate) fn read(file: &mut AssetFile, width: u32, height: u32) -> anyhow::Result<Image> {
         let mut may_have_transparency = false;
 
         let data_size = (width * height) as usize;
         let mut data = Vec::with_capacity(data_size);
         while data.len() < data_size {
-            file.read_exact(&mut buffer8)?;
-            let b1 = buffer8[0] as u16;
+            let b1 = file.read_u8()? as u16;
             if b1 >> 7 == 1 {
                 let count = ((b1 & 0b1111111) + 1) as usize;
                 if count > data_size - data.len() {
@@ -62,8 +43,7 @@ impl Image {
                 }
                 may_have_transparency = true;
             } else {
-                file.read_exact(&mut buffer8)?;
-                let b2 = buffer8[0] as u16;
+                let b2 = file.read_u8()? as u16;
                 data.push(Color::from_raw(b1 << 8 | b2));
             }
         }
@@ -329,6 +309,22 @@ impl Image {
 
     pub fn print(&mut self, font: &Font, x: i32, y: i32, text: &str) -> (i32, i32) {
         self.print_color(font, x, y, text, Color::WHITE)
+    }
+}
+
+impl LoadableResource for Image {
+    fn load(file: &mut AssetFile) -> anyhow::Result<Self> {
+        // format
+        let format = file.read_u8()?;
+        if format != 0 {
+            bail!("Incorrect image file format");
+        }
+
+        // size
+        let width = file.read_u16()? as u32;
+        let height = file.read_u16()? as u32;
+
+        Self::read(file, width, height)
     }
 }
 

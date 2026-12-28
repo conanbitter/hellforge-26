@@ -1,8 +1,11 @@
-use std::{collections::HashMap, fs, io::Read, path::Path};
+use std::collections::HashMap;
 
 use anyhow::{Context, bail};
 
-use crate::Image;
+use super::{
+    content::{AssetFile, LoadableResource},
+    image::Image,
+};
 
 pub(crate) struct FontGlyph {
     pub(crate) image: super::Image,
@@ -22,25 +25,23 @@ pub struct Font {
 
 const RANGE_TAG: u32 = 1 << 31;
 
-impl Font {
-    pub fn load(filename: impl AsRef<Path>) -> anyhow::Result<Font> {
-        let file = fs::File::open(filename)?;
-
-        if read_u8(&file)? != 1 {
+impl LoadableResource for Font {
+    fn load(file: &mut AssetFile) -> anyhow::Result<Self> {
+        if file.read_u8()? != 1 {
             bail!("Incorrect font file format");
         }
-        let fallback = char::from_u32(read_u32(&file)?).context("Invalid fallback char")?;
-        let line_height = read_u8(&file)? as i32;
-        let letter_space = read_i8(&file)? as i32;
-        let space_width = read_u8(&file)? as i32;
-        let char_list_len = read_u32(&file)?;
+        let fallback = char::from_u32(file.read_u32()?).context("Invalid fallback char")?;
+        let line_height = file.read_u8()? as i32;
+        let letter_space = file.read_i8()? as i32;
+        let space_width = file.read_u8()? as i32;
+        let char_list_len = file.read_u32()?;
 
         let mut char_list = vec![];
         for _ in 0..char_list_len {
-            let code = read_u32(&file)?;
+            let code = file.read_u32()?;
             if (code & RANGE_TAG) != 0 {
                 let range_start = char::from_u32(code & !RANGE_TAG).context("Invalid range start char")?;
-                let range_end = char::from_u32(read_u32(&file)?).context("Invalid range end char")?;
+                let range_end = char::from_u32(file.read_u32()?).context("Invalid range end char")?;
                 char_list.extend(range_start..=range_end);
             } else {
                 char_list.push(char::from_u32(code).context("Invalid char code")?);
@@ -50,13 +51,13 @@ impl Font {
         let mut glyphs = HashMap::new();
 
         for glyph in char_list {
-            let x_offset = read_i8(&file)? as i32;
-            let y_offset = read_i8(&file)? as i32;
-            let advance = read_i8(&file)? as i32;
-            let width = read_u8(&file)? as u32;
-            let height = read_u8(&file)? as u32;
+            let x_offset = file.read_i8()? as i32;
+            let y_offset = file.read_i8()? as i32;
+            let advance = file.read_i8()? as i32;
+            let width = file.read_u8()? as u32;
+            let height = file.read_u8()? as u32;
 
-            let image = Image::read(&file, width, height)?;
+            let image = Image::read(file, width, height)?;
 
             glyphs.insert(
                 glyph,
@@ -69,6 +70,11 @@ impl Font {
             );
         }
 
+        anyhow::ensure!(
+            glyphs.contains_key(&fallback),
+            "Font does not contain its fallback glyph"
+        );
+
         Ok(Font {
             fallback,
             line_height,
@@ -77,28 +83,4 @@ impl Font {
             glyphs,
         })
     }
-}
-
-fn read_u32(mut file: impl Read) -> anyhow::Result<u32> {
-    let mut buf = [0u8; 4];
-    file.read_exact(&mut buf)?;
-    Ok(u32::from_le_bytes(buf))
-}
-
-fn read_u16(mut file: impl Read) -> anyhow::Result<u16> {
-    let mut buf = [0u8; 2];
-    file.read_exact(&mut buf)?;
-    Ok(u16::from_le_bytes(buf))
-}
-
-fn read_i8(mut file: impl Read) -> anyhow::Result<i8> {
-    let mut buf = [0u8; 1];
-    file.read_exact(&mut buf)?;
-    Ok(buf[0] as i8)
-}
-
-fn read_u8(mut file: impl Read) -> anyhow::Result<u8> {
-    let mut buf = [0u8; 1];
-    file.read_exact(&mut buf)?;
-    Ok(buf[0])
 }

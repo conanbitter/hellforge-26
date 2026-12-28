@@ -1,6 +1,6 @@
 use std::f32::consts::PI;
 
-use pixanv::Image;
+use pixanv::{AppContext, Image};
 use vector2d::Vector2D;
 
 const ANGLE_SPEED: f32 = 0.01;
@@ -44,8 +44,8 @@ pub struct TestRotoZoom {
 }
 
 impl TestRotoZoom {
-    pub fn load(&mut self) -> anyhow::Result<()> {
-        self.src_image = Image::load("assets/rotozoom.pim")?;
+    pub fn load(&mut self, ctx: &AppContext) -> anyhow::Result<()> {
+        self.src_image = ctx.content().load("rotozoom.pim")?;
         self.image_origin = Vector2D::new(
             self.src_image.width() as f32 / 2.0,
             self.src_image.height() as f32 / 2.0,
