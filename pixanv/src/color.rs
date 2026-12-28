@@ -71,6 +71,21 @@ impl Color {
     }
 }
 
+impl Mul<(u16, u16, u16)> for Color {
+    type Output = Self;
+
+    fn mul(self, rhs: (u16, u16, u16)) -> Self::Output {
+        let (lr, lg, lb) = self.decompose();
+        let (rr, rg, rb) = rhs;
+
+        let r = (lr * rr + 15) / 31;
+        let g = (lg * rg + 15) / 31;
+        let b = (lb * rb + 15) / 31;
+
+        Color::compose(r, g, b)
+    }
+}
+
 impl Mul<Self> for Color {
     type Output = Self;
 
@@ -79,14 +94,8 @@ impl Mul<Self> for Color {
             return Color::TRANSPARENT;
         }
 
-        let (lr, lg, lb) = self.decompose();
-        let (rr, rg, rb) = rhs.decompose();
-
-        let r = lr * rr / 31;
-        let g = lg * rg / 31;
-        let b = lb * rb / 31;
-
-        Color::compose(r, g, b)
+        let channels = rhs.decompose();
+        self * channels
     }
 }
 

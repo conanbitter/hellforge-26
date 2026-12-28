@@ -172,13 +172,8 @@ impl Image {
         if tint == Color::WHITE {
             self.blit_generic(src, xs, ys, |c| c);
         } else {
-            let (tr, tg, tb) = tint.decompose();
-
-            self.blit_generic(src, xs, ys, |c| {
-                let (r, g, b) = c.decompose();
-
-                Color::compose(r * tr / 31, g * tg / 31, b * tb / 31)
-            });
+            let tint_channels = tint.decompose();
+            self.blit_generic(src, xs, ys, |c| c * tint_channels);
         }
     }
 
