@@ -101,7 +101,6 @@ impl AppContext {
         self.graphics.update(&self.frame);
         self.window.pre_present_notify();
         self.graphics.present()?;
-        self.window.request_redraw();
         Ok(())
     }
 
@@ -298,7 +297,6 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
             error_message(&err.to_string(), Some(&self.proxy));
         };
         app_data.window.set_visible(true);
-        app_data.window.request_redraw();
 
         let load_res = self.app.load(&mut app_data);
         if self.exit_on_error(load_res) {
