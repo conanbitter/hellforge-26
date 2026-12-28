@@ -197,6 +197,10 @@ impl Image {
         let rect = fragment.unwrap_or_else(|| src.bounds());
         let options = options.unwrap_or_default();
 
+        if options.tint.is_transparent() {
+            return;
+        }
+
         let Some(xs) = BlitAxis::new(
             rect.x,
             x,
@@ -235,6 +239,9 @@ impl Image {
         }
 
         let options = options.unwrap_or_default();
+        if options.tint.is_transparent() {
+            return;
+        }
 
         let Some(xs) = BlitAxis::new_scaled(
             rect.x,
@@ -270,6 +277,9 @@ impl Image {
 
     pub fn print_color(&mut self, font: &Font, x: i32, y: i32, text: &str, color: Color) -> (i32, i32) {
         if font.glyphs.is_empty() {
+            return (x, y);
+        }
+        if color.is_transparent() {
             return (x, y);
         }
 
