@@ -25,6 +25,50 @@ pub struct Font {
 
 const RANGE_TAG: u32 = 1 << 31;
 
+#[derive(Debug, Clone, Copy)]
+pub struct TextCursor {
+    left: i32,
+    x: i32,
+    y: i32,
+}
+
+impl TextCursor {
+    pub fn new(x: i32, y: i32) -> TextCursor {
+        TextCursor { left: x, x, y }
+    }
+
+    pub fn next_line(&mut self, line_height: i32) {
+        self.x = self.left;
+        self.y += line_height;
+    }
+
+    pub fn feed(&mut self, dx: i32) {
+        self.x += dx;
+    }
+}
+
+impl Font {
+    pub fn layout_iter(&self, text: &str, cursor: &mut TextCursor) -> impl Iterator<Item = (i32, i32, &Image)> {
+        text.chars().filter_map(move |c| match c {
+            ' ' => {
+                cursor.x += self.space_width + self.letter_space;
+                None
+            }
+            '\n' => {
+                cursor.y += self.line_height;
+                cursor.x = cursor.left;
+                None
+            }
+            _ => {
+                let glyph = self.glyphs.get(&c).unwrap_or_else(|| &self.glyphs[&self.fallback]);
+                let old_xc = cursor.x;
+                cursor.x += glyph.advance + self.letter_space;
+                Some((old_xc + glyph.x_offset, cursor.y + glyph.y_offset, &glyph.image))
+            }
+        })
+    }
+}
+
 impl LoadableResource for Font {
     fn load(file: &mut AssetFile) -> anyhow::Result<Self> {
         if file.read_u8()? != 1 {

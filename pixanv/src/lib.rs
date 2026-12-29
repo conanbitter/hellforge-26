@@ -9,7 +9,7 @@ mod input;
 
 pub use appwindow::{AppConfig, AppContext, AppWindow, Application};
 pub use color::Color;
-pub use font::Font;
+pub use font::{Font, TextCursor};
 pub use geometry::{FRect, IRect};
 pub use image::{BlitOptions, Image};
 pub use input::{CursorMode, InputButton};

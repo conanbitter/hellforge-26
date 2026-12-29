@@ -4,7 +4,7 @@ use zerocopy::IntoBytes;
 use super::{
     color::Color,
     content::{AssetFile, LoadableResource},
-    font::Font,
+    font::{Font, TextCursor},
     geometry::IRect,
 };
 
@@ -275,45 +275,26 @@ impl Image {
         }
     }
 
-    pub fn print_color(&mut self, font: &Font, x: i32, y: i32, text: &str, color: Color) -> (i32, i32) {
+    pub fn print_color(&mut self, font: &Font, cursor: &mut TextCursor, text: &str, color: Color) {
         if font.glyphs.is_empty() {
-            return (x, y);
+            return;
         }
         if color.is_transparent() {
-            return (x, y);
+            return;
         }
 
-        let mut xc = x;
-        let mut yc = y;
         let blit_options = BlitOptions {
             tint: color,
             ..Default::default()
         };
-        for c in text.chars() {
-            match c {
-                ' ' => xc += font.space_width + font.letter_space,
-                '\n' => {
-                    yc += font.line_height;
-                    xc = x;
-                }
-                _ => {
-                    let glyph = font.glyphs.get(&c).unwrap_or_else(|| &font.glyphs[&font.fallback]);
-                    self.blit(
-                        &glyph.image,
-                        xc + glyph.x_offset,
-                        yc + glyph.y_offset,
-                        None,
-                        Some(blit_options),
-                    );
-                    xc += glyph.advance + font.letter_space;
-                }
-            }
+
+        for (gx, gy, glyph) in font.layout_iter(text, cursor) {
+            self.blit(glyph, gx, gy, None, Some(blit_options));
         }
-        (xc, yc)
     }
 
-    pub fn print(&mut self, font: &Font, x: i32, y: i32, text: &str) -> (i32, i32) {
-        self.print_color(font, x, y, text, Color::WHITE)
+    pub fn print(&mut self, font: &Font, cursor: &mut TextCursor, text: &str) {
+        self.print_color(font, cursor, text, Color::WHITE)
     }
 }
 

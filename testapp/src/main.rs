@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use pixanv::{Color, CursorMode, Font, Image, InputButton};
+use pixanv::{Color, CursorMode, Font, Image, InputButton, TextCursor};
 
 use crate::{bunnymark::TestBunnyMark, fillrate::TestFillrate, rotozoom::TestRotoZoom};
 
@@ -100,12 +100,12 @@ impl pixanv::Application for TestApp {
             }
         };
 
-        let (mut px, mut py) = (3 + 21, 2);
-        (px, py) = ctx.frame().print(&self.gui_font, px, py, "Test: ");
+        let mut cur = TextCursor::new(3, 2);
+        cur.feed(21);
+        ctx.frame().print(&self.gui_font, &mut cur, "Test: ");
         ctx.frame().print_color(
             &self.gui_font,
-            px,
-            py,
+            &mut cur,
             match self.current_test {
                 Test::RotoZoom => "RotoZoom",
                 Test::BunnyMark => "BunnyMark",
@@ -113,59 +113,50 @@ impl pixanv::Application for TestApp {
             },
             Color::YELLOW,
         );
-        py += 20;
-        px = 3 + 28;
+        cur.next_line(20);
 
-        (px, py) = ctx.frame().print(&self.gui_font, px, py, "FPS: ");
+        cur.feed(28);
+        ctx.frame().print(&self.gui_font, &mut cur, "FPS: ");
         ctx.frame()
-            .print_color(&self.gui_font, px, py, &self.fps.to_string(), Color::YELLOW);
-        py += 20;
-        px = 3 + 4;
+            .print_color(&self.gui_font, &mut cur, &self.fps.to_string(), Color::YELLOW);
+        cur.next_line(20);
 
-        (px, py) = ctx.frame().print(&self.gui_font, px, py, "V-sync: ");
+        cur.feed(4);
+        ctx.frame().print(&self.gui_font, &mut cur, "V-sync: ");
         let vs = ctx.get_vsync();
         ctx.frame()
-            .print_color(&self.gui_font, px, py, if vs { "ON" } else { "OFF" }, Color::YELLOW);
+            .print_color(&self.gui_font, &mut cur, if vs { "ON" } else { "OFF" }, Color::YELLOW);
 
         match self.current_test {
             Test::RotoZoom | Test::Fillrate => {
-                ctx.frame().print_color(
-                    &self.gui_font,
-                    5,
-                    FRAME_HEIGHT - 51,
-                    "PgDn\nV\nAlt+Enter",
-                    pixanv::Color::YELLOW,
-                );
-                ctx.frame().print(
-                    &self.gui_font,
-                    90,
-                    FRAME_HEIGHT - 51,
-                    "Next test\nToggle V-sync\nToggle fullscreen",
-                );
+                cur = TextCursor::new(5, FRAME_HEIGHT - 51);
+                ctx.frame()
+                    .print_color(&self.gui_font, &mut cur, "PgDn\nV\nAlt+Enter", pixanv::Color::YELLOW);
+                cur = TextCursor::new(90, FRAME_HEIGHT - 51);
+                ctx.frame()
+                    .print(&self.gui_font, &mut cur, "Next test\nToggle V-sync\nToggle fullscreen");
             }
             Test::BunnyMark => {
-                py += 20;
-                px = 3;
-                (px, py) = ctx.frame().print(&self.gui_font, px, py, "Bunnies: ");
+                cur.next_line(20);
+                ctx.frame().print(&self.gui_font, &mut cur, "Bunnies: ");
                 ctx.frame().print_color(
                     &self.gui_font,
-                    px,
-                    py,
+                    &mut cur,
                     &self.test_bm.bunny_count().to_string(),
                     Color::YELLOW,
                 );
 
+                cur = TextCursor::new(5, FRAME_HEIGHT - 115);
                 ctx.frame().print_color(
                     &self.gui_font,
-                    5,
-                    FRAME_HEIGHT - 115,
+                    &mut cur,
                     "Up\nShift+Up\nDown\nShift+Down\nPgDn\nV\nAlt+Enter",
                     pixanv::Color::YELLOW,
                 );
+                cur = TextCursor::new(90, FRAME_HEIGHT - 115);
                 ctx.frame().print(
                     &self.gui_font,
-                    90,
-                    FRAME_HEIGHT - 115,
+                    &mut cur,
                     "Add 1 bunny\nAdd 10 bunnies\nRemove 1 bunny\nRemove 10 bunnies\nNext test\nToggle V-sync\nToggle fullscreen",
                 );
             }
