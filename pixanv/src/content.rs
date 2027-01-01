@@ -4,6 +4,11 @@ use std::{
     path::PathBuf,
 };
 
+#[repr(u8)]
+pub enum FormatId {
+    ImageV1,
+    FontV1,
+}
 pub struct Content {
     root: PathBuf,
 }
