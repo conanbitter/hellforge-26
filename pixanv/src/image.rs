@@ -19,7 +19,7 @@ pub struct Image {
 impl Image {
     pub fn new(width: u32, height: u32) -> Image {
         Image {
-            data: vec![Color::BLACK; (width * height) as usize],
+            data: vec![Color::BLACK; width as usize * height as usize],
             width,
             height,
             may_have_transparency: false,
@@ -70,7 +70,8 @@ impl Image {
         if x < 0 || x >= self.width as i32 || y < 0 || y >= self.height as i32 {
             return;
         }
-        self.data[(x + y * self.width as i32) as usize] = color;
+        let index = y as usize * self.width as usize + x as usize;
+        self.data[index] = color;
         self.may_have_transparency |= color.is_transparent();
     }
 
@@ -79,20 +80,18 @@ impl Image {
             return Color::TRANSPARENT;
         }
 
-        let x = x.rem_euclid(self.width as i32);
-        let y = y.rem_euclid(self.height as i32);
+        let x = x.rem_euclid(self.width as i32) as usize;
+        let y = y.rem_euclid(self.height as i32) as usize;
 
-        self.data[(x + y * self.width as i32) as usize]
+        let index = y * self.width as usize + x;
+        self.data[index]
     }
 
     pub fn sample(&self, u: f32, v: f32) -> Color {
-        let tx = (u * self.width as f32).floor() as i32;
-        let ty = (v * self.height as f32).floor() as i32;
+        let x = (u * self.width as f32).floor() as i32;
+        let y = (v * self.height as f32).floor() as i32;
 
-        let x = tx.rem_euclid(self.width as i32);
-        let y = ty.rem_euclid(self.height as i32);
-
-        self.data[(x + y * self.width as i32) as usize]
+        self.get_pixel(x, y)
     }
 
     pub fn fill(&mut self, color: Color) {
@@ -102,14 +101,6 @@ impl Image {
 
     pub(crate) fn raw_data(&self) -> &[u8] {
         self.data.as_bytes()
-    }
-
-    pub fn resize(&mut self, width: u32, height: u32) {
-        self.data.resize((width * height) as usize, Color::BLACK);
-        self.width = width;
-        self.height = height;
-        self.fill(Color::BLACK);
-        self.may_have_transparency = false;
     }
 
     pub fn bounds(&self) -> IRect {
@@ -173,7 +164,7 @@ impl Image {
             self.blit_generic(src, xs, ys, |c| c);
         } else {
             let tint_channels = tint.decompose();
-            self.blit_generic(src, xs, ys, |c| c * tint_channels);
+            self.blit_generic(src, xs, ys, |c| c.modulate(tint_channels));
         }
     }
 

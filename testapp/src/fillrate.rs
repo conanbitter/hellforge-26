@@ -1,4 +1,4 @@
-use pixanv::{Color, Image};
+use pixanv::Color;
 
 #[derive(Default)]
 pub struct TestFillrate {
@@ -19,11 +19,11 @@ impl TestFillrate {
         self.color = (self.color + 1) % COLOR_MAX;
     }
 
-    pub fn draw(&self, image: &mut Image) {
+    pub fn draw(&self, ctx: &mut pixanv::AppContext) {
         let mut color = self.color;
         for y in 0..self.frame_height {
             for x in 0..self.frame_width {
-                image.put_pixel(x, y, Color::from_raw(color));
+                ctx.put_pixel(x, y, Color::from_raw(color));
                 color = (color + 1) % COLOR_MAX;
             }
         }

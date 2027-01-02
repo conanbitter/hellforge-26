@@ -92,18 +92,18 @@ impl pixanv::Application for TestApp {
 
     fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
         match self.current_test {
-            Test::RotoZoom => self.test_rz.draw(ctx.frame()),
-            Test::Fillrate => self.test_ns.draw(ctx.frame()),
+            Test::RotoZoom => self.test_rz.draw(ctx),
+            Test::Fillrate => self.test_ns.draw(ctx),
             Test::BunnyMark => {
-                ctx.frame().fill(BG_COLOR);
-                self.test_bm.draw(ctx.frame());
+                ctx.fill(BG_COLOR);
+                self.test_bm.draw(ctx);
             }
         };
 
         let mut cur = TextCursor::new(3, 2);
         cur.feed(21);
-        ctx.frame().print(&self.gui_font, &mut cur, "Test: ");
-        ctx.frame().print_color(
+        ctx.print(&self.gui_font, &mut cur, "Test: ");
+        ctx.print_color(
             &self.gui_font,
             &mut cur,
             match self.current_test {
@@ -116,30 +116,26 @@ impl pixanv::Application for TestApp {
         cur.next_line(20);
 
         cur.feed(28);
-        ctx.frame().print(&self.gui_font, &mut cur, "FPS: ");
-        ctx.frame()
-            .print_color(&self.gui_font, &mut cur, &self.fps.to_string(), Color::YELLOW);
+        ctx.print(&self.gui_font, &mut cur, "FPS: ");
+        ctx.print_color(&self.gui_font, &mut cur, &self.fps.to_string(), Color::YELLOW);
         cur.next_line(20);
 
         cur.feed(4);
-        ctx.frame().print(&self.gui_font, &mut cur, "V-sync: ");
+        ctx.print(&self.gui_font, &mut cur, "V-sync: ");
         let vs = ctx.get_vsync();
-        ctx.frame()
-            .print_color(&self.gui_font, &mut cur, if vs { "ON" } else { "OFF" }, Color::YELLOW);
+        ctx.print_color(&self.gui_font, &mut cur, if vs { "ON" } else { "OFF" }, Color::YELLOW);
 
         match self.current_test {
             Test::RotoZoom | Test::Fillrate => {
                 cur = TextCursor::new(5, FRAME_HEIGHT - 51);
-                ctx.frame()
-                    .print_color(&self.gui_font, &mut cur, "PgDn\nV\nAlt+Enter", pixanv::Color::YELLOW);
+                ctx.print_color(&self.gui_font, &mut cur, "PgDn\nV\nAlt+Enter", pixanv::Color::YELLOW);
                 cur = TextCursor::new(90, FRAME_HEIGHT - 51);
-                ctx.frame()
-                    .print(&self.gui_font, &mut cur, "Next test\nToggle V-sync\nToggle fullscreen");
+                ctx.print(&self.gui_font, &mut cur, "Next test\nToggle V-sync\nToggle fullscreen");
             }
             Test::BunnyMark => {
                 cur.next_line(20);
-                ctx.frame().print(&self.gui_font, &mut cur, "Bunnies: ");
-                ctx.frame().print_color(
+                ctx.print(&self.gui_font, &mut cur, "Bunnies: ");
+                ctx.print_color(
                     &self.gui_font,
                     &mut cur,
                     &self.test_bm.bunny_count().to_string(),
@@ -147,14 +143,14 @@ impl pixanv::Application for TestApp {
                 );
 
                 cur = TextCursor::new(5, FRAME_HEIGHT - 115);
-                ctx.frame().print_color(
+                ctx.print_color(
                     &self.gui_font,
                     &mut cur,
                     "Up\nShift+Up\nDown\nShift+Down\nPgDn\nV\nAlt+Enter",
                     pixanv::Color::YELLOW,
                 );
                 cur = TextCursor::new(90, FRAME_HEIGHT - 115);
-                ctx.frame().print(
+                ctx.print(
                     &self.gui_font,
                     &mut cur,
                     "Add 1 bunny\nAdd 10 bunnies\nRemove 1 bunny\nRemove 10 bunnies\nNext test\nToggle V-sync\nToggle fullscreen",
@@ -162,8 +158,7 @@ impl pixanv::Application for TestApp {
             }
         }
 
-        ctx.frame()
-            .blit_simple(&self.cursor_image, self.mx as i32, self.my as i32);
+        ctx.blit_simple(&self.cursor_image, self.mx as i32, self.my as i32);
 
         self.frame_count += 1;
         if self.fps_time.elapsed() > FPS_PERIOD {

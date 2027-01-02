@@ -12,9 +12,10 @@ use winit::{
 use super::{
     color::Color,
     content::Content,
+    font::{Font, TextCursor},
     geometry::{EPSILON, IRect, adjust_frame},
     gfx::Graphics,
-    image::Image,
+    image::{BlitOptions, Image},
     input::{CursorMode, InputButton},
 };
 
@@ -51,6 +52,7 @@ pub struct AppContext {
 enum AppState {
     Config(AppConfig),
     Ready(Box<AppContext>),
+    Exiting,
 }
 
 pub trait Application {
@@ -114,11 +116,6 @@ impl AppContext {
         );
         self.graphics.resize(new_width, new_height, viewport);
         self.viewport = viewport;
-    }
-
-    #[inline]
-    pub fn frame(&mut self) -> &mut Image {
-        &mut self.frame
     }
 
     #[inline]
@@ -210,6 +207,35 @@ impl AppContext {
     pub fn get_cursor_mode(&self) -> CursorMode {
         self.cursor_mode
     }
+
+    // from frame
+    pub fn put_pixel(&mut self, x: i32, y: i32, color: Color) {
+        self.frame.put_pixel(x, y, color);
+    }
+
+    pub fn fill(&mut self, color: Color) {
+        self.frame.fill(color);
+    }
+
+    pub fn blit_simple(&mut self, src: &Image, x: i32, y: i32) {
+        self.frame.blit_simple(src, x, y);
+    }
+
+    pub fn blit(&mut self, src: &Image, x: i32, y: i32, fragment: Option<IRect>, options: Option<BlitOptions>) {
+        self.frame.blit(src, x, y, fragment, options);
+    }
+
+    pub fn blit_scaled(&mut self, src: &Image, dst_rect: IRect, fragment: Option<IRect>, options: Option<BlitOptions>) {
+        self.frame.blit_scaled(src, dst_rect, fragment, options);
+    }
+
+    pub fn print_color(&mut self, font: &Font, cursor: &mut TextCursor, text: &str, color: Color) {
+        self.frame.print_color(font, cursor, text, color);
+    }
+
+    pub fn print(&mut self, font: &Font, cursor: &mut TextCursor, text: &str) {
+        self.frame.print(font, cursor, text);
+    }
 }
 
 fn try_get_timestep(config: f64) -> anyhow::Result<Duration> {
@@ -251,6 +277,7 @@ impl<A: Application> AppWindow<A> {
         match event_loop.run_app(&mut app) {
             Ok(_) => {}
             Err(error) => {
+                app.state = AppState::Exiting;
                 error_message(&error.to_string(), Some(&app.proxy));
             }
         };
@@ -267,9 +294,10 @@ impl<A: Application> AppWindow<A> {
         Ok(())
     }
 
-    fn exit_on_error(&self, result: anyhow::Result<()>) -> bool {
+    fn exit_on_error(&mut self, result: anyhow::Result<()>) -> bool {
         if let Err(err) = result {
-            error_message(&err.to_string(), Some(&self.proxy));
+            self.state = AppState::Exiting;
+            error_message(&format!("{err:#}"), Some(&self.proxy));
             return true;
         };
         false
@@ -285,7 +313,8 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         let mut app_data = match new_window(event_loop, config, &self.proxy) {
             Ok(res) => res,
             Err(err) => {
-                error_message(&err.to_string(), Some(&self.proxy));
+                self.state = AppState::Exiting;
+                error_message(&format!("{err:#}"), Some(&self.proxy));
                 return;
             }
         };
@@ -294,7 +323,8 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         let size = app_data.window.inner_size();
         app_data.resize(size.width, size.height);
         if let Err(err) = app_data.render() {
-            error_message(&err.to_string(), Some(&self.proxy));
+            self.state = AppState::Exiting;
+            error_message(&format!("{err:#}"), Some(&self.proxy));
         };
         app_data.window.set_visible(true);
 

@@ -49,9 +49,9 @@ impl TestBunnyMark {
         }
     }
 
-    pub fn draw(&self, image: &mut Image) {
+    pub fn draw(&self, ctx: &mut pixanv::AppContext) {
         for bunny in &self.bunnies {
-            image.blit_simple(&self.images[bunny.color], bunny.x, bunny.y);
+            ctx.blit_simple(&self.images[bunny.color], bunny.x, bunny.y);
         }
     }
 

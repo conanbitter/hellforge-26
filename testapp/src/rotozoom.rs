@@ -66,7 +66,7 @@ impl TestRotoZoom {
         self.fly_offset = Vector2D::new(self.fly_phase.sin() * FLY_RADIUS, self.fly_phase.cos() * FLY_RADIUS);
     }
 
-    pub fn draw(&self, image: &mut Image) {
+    pub fn draw(&self, ctx: &mut pixanv::AppContext) {
         let sin = self.angle.sin();
         let cos = self.angle.cos();
         let total_offset = self.center + self.fly_offset;
@@ -84,7 +84,7 @@ impl TestRotoZoom {
             let mut point = row_start;
             for x in 0..self.frame_width {
                 let color = self.src_image.get_pixel(point.x as i32, point.y as i32);
-                image.put_pixel(x, y, color);
+                ctx.put_pixel(x, y, color);
                 point += dx;
             }
             row_start += dy;

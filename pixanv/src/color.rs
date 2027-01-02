@@ -43,6 +43,17 @@ impl Color {
         (r, g, b)
     }
 
+    pub(crate) fn modulate(self, channels: (u16, u16, u16)) -> Self {
+        let (lr, lg, lb) = self.decompose();
+        let (rr, rg, rb) = channels;
+
+        let r = (lr * rr + 15) / 31;
+        let g = (lg * rg + 15) / 31;
+        let b = (lb * rb + 15) / 31;
+
+        Color::compose(r, g, b)
+    }
+
     pub const fn to_rgba(self) -> (f32, f32, f32, f32) {
         if self.is_transparent() {
             (0.0, 0.0, 0.0, 0.0)
@@ -71,21 +82,6 @@ impl Color {
     }
 }
 
-impl Mul<(u16, u16, u16)> for Color {
-    type Output = Self;
-
-    fn mul(self, rhs: (u16, u16, u16)) -> Self::Output {
-        let (lr, lg, lb) = self.decompose();
-        let (rr, rg, rb) = rhs;
-
-        let r = (lr * rr + 15) / 31;
-        let g = (lg * rg + 15) / 31;
-        let b = (lb * rb + 15) / 31;
-
-        Color::compose(r, g, b)
-    }
-}
-
 impl Mul<Self> for Color {
     type Output = Self;
 
@@ -95,7 +91,7 @@ impl Mul<Self> for Color {
         }
 
         let channels = rhs.decompose();
-        self * channels
+        self.modulate(channels)
     }
 }
 
