@@ -5,7 +5,7 @@ use std::{
 };
 
 use image::{ImageReader, RgbaImage};
-use pixanv::FormatId;
+use pixanv::{FormatId, IRect};
 
 use crate::color::{Color16, Color32};
 
@@ -79,6 +79,37 @@ impl PandoraImage {
             color[3] = src_color.a as u8;
         }
         img.save(filename)?;
+        Ok(())
+    }
+
+    pub fn write_fragment(&self, mut w: impl Write, fragment: IRect) -> anyhow::Result<()> {
+        if fragment.width <= 0 && fragment.height <= 0 {
+            return Ok(());
+        }
+
+        let mut accum = 0u8;
+        for py in fragment.y..fragment.y + fragment.height {
+            for px in fragment.x..fragment.x + fragment.width {
+                let pixel = self.data[(px + py * self.width as i32) as usize];
+                if pixel.is_transparent() {
+                    if accum < MAX_TRANSP_COUNT8 {
+                        accum += 1;
+                    } else {
+                        w.write_all(&[(accum - 1) | 1 << 7])?;
+                        accum = 1;
+                    }
+                } else {
+                    if accum > 0 {
+                        w.write_all(&[(accum - 1) | 1 << 7])?;
+                        accum = 0;
+                    }
+                    w.write_all(&pixel.0.to_be_bytes())?;
+                }
+            }
+        }
+        if accum > 0 {
+            w.write_all(&[(accum - 1) | 1 << 7])?;
+        }
         Ok(())
     }
 }

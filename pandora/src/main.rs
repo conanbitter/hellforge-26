@@ -1,85 +1,38 @@
+use serde::{Deserialize, Serialize};
+
 use crate::{
     color::{Color16, Color32},
-    pan_font::FontConfig,
+    pan_font::{FontConfig, convert_font},
     pan_image::{MAX_TRANSP_COUNT8, PandoraImage},
 };
 use std::{
     cmp::{max, min},
     collections::HashMap,
-    fs,
+    fs::{self, File},
     io::Write,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 mod color;
 mod pan_font;
 mod pan_image;
 
-const CHARS: &str =
-    " !\"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f";
-const FALLBACK: char = '\x7f';
-const ROWS: u32 = 6;
-const COLS: u32 = 16;
-const SPACE_WIDTH: i32 = 6;
-const LETTER_SPACE: i32 = 1;
-const SPACE_CODE: u32 = 32;
-
-struct CharEntry {
-    x: i32,
-    y: i32,
-    width: i32,
-    height: i32,
-    y_offset: i32,
+#[derive(Debug, Deserialize, Serialize)]
+enum FileParams {
+    Font(FontConfig),
+    Image,
 }
 
-#[derive(Debug)]
-enum CharSequenceEntry {
-    Single(u32),
-    Range(u32, u32),
-}
-
-const RANGE_TAG: u32 = 1 << 31;
-
-fn encode_fragment(image: &PandoraImage, x: i32, y: i32, width: i32, height: i32) -> Option<Vec<u8>> {
-    if width <= 0 && height <= 0 {
-        return None;
-    }
-
-    // RLE_ZERO compression
-    let mut data: Vec<u8> = vec![];
-    let mut accum = 0u8;
-
-    for py in y..y + height {
-        for px in x..x + width {
-            let pixel = image.data[(px + py * image.width as i32) as usize];
-            if pixel.is_transparent() {
-                if accum < MAX_TRANSP_COUNT8 {
-                    accum += 1;
-                } else {
-                    data.push((accum - 1) | 1 << 7);
-                    accum = 1;
-                }
-            } else {
-                if accum > 0 {
-                    data.push((accum - 1) | 1 << 7);
-                    accum = 0;
-                }
-                let bytes = pixel.0.to_le_bytes();
-                data.push(bytes[1]);
-                data.push(bytes[0]);
-            }
-        }
-    }
-
-    if accum > 0 {
-        data.push((accum - 1) | 1 << 7);
-    }
-
-    Some(data)
+#[derive(Debug, Deserialize, Serialize)]
+struct FileItem {
+    pub from: PathBuf,
+    pub name: String,
+    pub params: FileParams,
 }
 
 fn main() -> anyhow::Result<()> {
     let font_config = FontConfig {
+        image: PathBuf::from("assets/font.png"),
         chars: String::from(
             " !\"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\x7f",
         ),
@@ -90,8 +43,36 @@ fn main() -> anyhow::Result<()> {
         letter_space: 1,
     };
 
-    println!("font: {}", ron::to_string(&font_config)?);
+    let f = File::open("assets/main.font.yml")?;
+    let conf: FontConfig = yaml_serde::from_reader(f)?;
+    println!("{:?}\n\n", conf);
 
+    println!("{}\n", yaml_serde::to_string(&font_config)?);
+
+    let arc = vec![
+        FileItem {
+            from: PathBuf::from("assets/tex/wall1.png"),
+            name: String::from("walls/wall1"),
+            params: FileParams::Image,
+        },
+        FileItem {
+            from: PathBuf::from("assets/tex/wall2.png"),
+            name: String::from("walls/wall2"),
+            params: FileParams::Image,
+        },
+        FileItem {
+            from: PathBuf::from("assets/font.png"),
+            name: String::from("main_font"),
+            params: FileParams::Font(font_config),
+        },
+        FileItem {
+            from: PathBuf::from("assets/cursor.png"),
+            name: String::from("cursor"),
+            params: FileParams::Image,
+        },
+    ];
+    println!("{}", yaml_serde::to_string(&arc)?);
+    convert_font("assets/main.font.yml");
     //let mut im = load("assets/cursor.png")?;
     //im.data[0] = Color16(0x7FFF);
     //save2("assets/cursor.pim", &im, true, false)?;
