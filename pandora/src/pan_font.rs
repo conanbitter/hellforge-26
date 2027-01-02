@@ -3,7 +3,7 @@ use std::{
     collections::HashMap,
     fs::File,
     io::Write,
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use anyhow::Context;
@@ -36,8 +36,8 @@ enum CharSequenceEntry {
 const RANGE_TAG: u32 = 1 << 31;
 const SPACE_CODE: u32 = 32;
 
-pub fn convert_font(config: &str, output: &str) -> anyhow::Result<()> {
-    let config_path = PathBuf::from(config).parent().context("Path is directory")?.to_owned();
+pub fn convert_font(config: impl AsRef<Path>, output: impl AsRef<Path>) -> anyhow::Result<()> {
+    let config_path = config.as_ref().parent().context("Path is directory")?.to_owned();
     let config_file = File::open(config)?;
     let config: FontConfig = yaml_serde::from_reader(config_file)?;
 
