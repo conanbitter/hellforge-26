@@ -96,8 +96,8 @@ pub fn adjust_frame(
 
     let mut scale = f64::min(scale_x, scale_y);
 
-    if integer_scaling {
-        scale = scale.floor().max(1.0);
+    if integer_scaling && scale > 1.0 {
+        scale = scale.floor();
     }
 
     let width = (frame_width as f64 * scale).round() as i32;

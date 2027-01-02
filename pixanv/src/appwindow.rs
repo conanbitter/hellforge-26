@@ -581,8 +581,7 @@ fn new_window(
         window.set_outer_position(centered_pos);
     }
 
-    let mut frame = Image::new(frame_width, frame_height);
-    frame.fill(Color::BLACK);
+    let frame = Image::new(frame_width, frame_height);
 
     Ok(AppContext {
         graphics,
