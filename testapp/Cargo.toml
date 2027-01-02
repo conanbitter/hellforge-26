@@ -5,6 +5,5 @@ edition = "2024"
 
 [dependencies]
 pixanv = { path = "../pixanv" }
-anyhow = "1.0.105"
 vector2d = "3.1.1"
 rand = "0.10.5"

@@ -21,7 +21,7 @@ pub struct TestBunnyMark {
 const SPAWN_BORDER: i32 = 10;
 
 impl TestBunnyMark {
-    pub fn load(&mut self, ctx: &AppContext) -> anyhow::Result<()> {
+    pub fn load(&mut self, ctx: &AppContext) -> pixanv::Result<()> {
         for i in 1..=7 {
             self.images.push(ctx.content().load(&format!("bunny{}.pim", i))?);
         }

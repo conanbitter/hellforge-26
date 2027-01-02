@@ -56,13 +56,13 @@ enum AppState {
 }
 
 pub trait Application {
-    fn load(&mut self, _ctx: &mut AppContext) -> anyhow::Result<()> {
+    fn load(&mut self, _ctx: &mut AppContext) -> super::Result<()> {
         Ok(())
     }
-    fn update(&mut self, _dt: f64, _ctx: &mut AppContext) -> anyhow::Result<()> {
+    fn update(&mut self, _dt: f64, _ctx: &mut AppContext) -> super::Result<()> {
         Ok(())
     }
-    fn draw(&mut self, _a: f64, _ctx: &mut AppContext) -> anyhow::Result<()> {
+    fn draw(&mut self, _a: f64, _ctx: &mut AppContext) -> super::Result<()> {
         Ok(())
     }
     fn button_down(&mut self, _btn: InputButton, _ctx: &mut AppContext) {}

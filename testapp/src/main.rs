@@ -41,7 +41,7 @@ const FRAME_WIDTH: i32 = 640;
 const FRAME_HEIGHT: i32 = 360;
 
 impl pixanv::Application for TestApp {
-    fn load(&mut self, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
+    fn load(&mut self, ctx: &mut pixanv::AppContext) -> pixanv::Result<()> {
         self.test_rz.load(ctx)?;
         self.test_rz.set_frame(FRAME_WIDTH, FRAME_HEIGHT);
         self.test_rz.update();
@@ -59,7 +59,7 @@ impl pixanv::Application for TestApp {
         Ok(())
     }
 
-    fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
+    fn update(&mut self, _dt: f64, ctx: &mut pixanv::AppContext) -> pixanv::Result<()> {
         match self.current_test {
             Test::RotoZoom => self.test_rz.update(),
             Test::Fillrate => self.test_ns.update(),
@@ -90,7 +90,7 @@ impl pixanv::Application for TestApp {
         Ok(())
     }
 
-    fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) -> anyhow::Result<()> {
+    fn draw(&mut self, _a: f64, ctx: &mut pixanv::AppContext) -> pixanv::Result<()> {
         match self.current_test {
             Test::RotoZoom => self.test_rz.draw(ctx),
             Test::Fillrate => self.test_ns.draw(ctx),

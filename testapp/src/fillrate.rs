@@ -10,7 +10,7 @@ pub struct TestFillrate {
 const COLOR_MAX: u16 = Color::WHITE.to_raw() + 1;
 
 impl TestFillrate {
-    pub fn load(&mut self) -> anyhow::Result<()> {
+    pub fn load(&mut self) -> pixanv::Result<()> {
         self.color = rand::random_range(0..COLOR_MAX);
         Ok(())
     }

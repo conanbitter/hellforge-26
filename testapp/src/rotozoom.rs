@@ -44,7 +44,7 @@ pub struct TestRotoZoom {
 }
 
 impl TestRotoZoom {
-    pub fn load(&mut self, ctx: &AppContext) -> anyhow::Result<()> {
+    pub fn load(&mut self, ctx: &AppContext) -> pixanv::Result<()> {
         self.src_image = ctx.content().load("rotozoom.pim")?;
         self.image_origin = Vector2D::new(
             self.src_image.width() as f32 / 2.0,
@@ -83,7 +83,7 @@ impl TestRotoZoom {
         for y in 0..self.frame_height {
             let mut point = row_start;
             for x in 0..self.frame_width {
-                let color = self.src_image.get_pixel(point.x as i32, point.y as i32);
+                let color = self.src_image.get_pixel(point.x.floor() as i32, point.y.floor() as i32);
                 ctx.put_pixel(x, y, color);
                 point += dx;
             }
