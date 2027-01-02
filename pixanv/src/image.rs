@@ -267,10 +267,11 @@ impl Image {
     }
 
     pub fn print_color(&mut self, font: &Font, cursor: &mut TextCursor, text: &str, color: Color) {
-        if font.glyphs.is_empty() {
+        if font.is_empty() {
             return;
         }
         if color.is_transparent() {
+            font.layout_iter(text, cursor).for_each(drop);
             return;
         }
 

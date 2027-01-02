@@ -8,19 +8,19 @@ use super::{
 };
 
 pub(crate) struct FontGlyph {
-    pub(crate) image: super::Image,
-    pub(crate) x_offset: i32,
-    pub(crate) y_offset: i32,
-    pub(crate) advance: i32,
+    image: super::Image,
+    x_offset: i32,
+    y_offset: i32,
+    advance: i32,
 }
 
 #[derive(Default)]
 pub struct Font {
-    pub(crate) fallback: char,
-    pub(crate) line_height: i32,
-    pub(crate) letter_space: i32,
-    pub(crate) space_width: i32,
-    pub(crate) glyphs: HashMap<char, FontGlyph>,
+    fallback: char,
+    line_height: i32,
+    letter_space: i32,
+    space_width: i32,
+    glyphs: HashMap<char, FontGlyph>,
 }
 
 const RANGE_TAG: u32 = 1 << 31;
@@ -45,25 +45,46 @@ impl TextCursor {
     pub fn feed(&mut self, dx: i32) {
         self.x += dx;
     }
+
+    pub fn position(&self) -> (i32, i32) {
+        (self.x, self.y)
+    }
+
+    #[inline]
+    pub fn x(&self) -> i32 {
+        self.x
+    }
+
+    #[inline]
+    pub fn y(&self) -> i32 {
+        self.y
+    }
 }
 
 impl Font {
-    pub fn layout_iter(&self, text: &str, cursor: &mut TextCursor) -> impl Iterator<Item = (i32, i32, &Image)> {
+    pub fn is_empty(&self) -> bool {
+        self.glyphs.is_empty()
+    }
+
+    pub(crate) fn layout_iter(&self, text: &str, cursor: &mut TextCursor) -> impl Iterator<Item = (i32, i32, &Image)> {
         text.chars().filter_map(move |c| match c {
             ' ' => {
-                cursor.x += self.space_width + self.letter_space;
+                cursor.feed(self.space_width + self.letter_space);
                 None
             }
             '\n' => {
-                cursor.y += self.line_height;
-                cursor.x = cursor.left;
+                cursor.next_line(self.line_height);
                 None
             }
             _ => {
                 let glyph = self.glyphs.get(&c).unwrap_or_else(|| &self.glyphs[&self.fallback]);
-                let old_xc = cursor.x;
-                cursor.x += glyph.advance + self.letter_space;
-                Some((old_xc + glyph.x_offset, cursor.y + glyph.y_offset, &glyph.image))
+
+                let x = cursor.x + glyph.x_offset;
+                let y = cursor.y + glyph.y_offset;
+
+                cursor.feed(glyph.advance + self.letter_space);
+
+                Some((x, y, &glyph.image))
             }
         })
     }
