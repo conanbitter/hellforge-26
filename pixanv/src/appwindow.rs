@@ -325,6 +325,7 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         if let Err(err) = app_data.render() {
             self.state = AppState::Exiting;
             error_message(&format!("{err:#}"), Some(&self.proxy));
+            return;
         };
         app_data.window.set_visible(true);
 
