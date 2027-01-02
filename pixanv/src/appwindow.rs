@@ -322,9 +322,7 @@ impl<A: Application> ApplicationHandler<UserEvent> for AppWindow<A> {
         // Resize and render first frame
         let size = app_data.window.inner_size();
         app_data.resize(size.width, size.height);
-        if let Err(err) = app_data.render() {
-            self.state = AppState::Exiting;
-            error_message(&format!("{err:#}"), Some(&self.proxy));
+        if self.exit_on_error(app_data.render()) {
             return;
         };
         app_data.window.set_visible(true);
